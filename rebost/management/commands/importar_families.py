@@ -133,6 +133,92 @@ def _columnes(capcalera):
     return columnes
 
 
+def planifica_registre(files, recalcular_punts=False):
+    """Compara les files del full «Directori Usuaris» amb la base de dades, sense desar res.
+
+    Retorna (noves, canviades, absents, avisos): famílies noves (sense desar), famílies canviades amb
+    {camp: (abans, després)} (ja modificades, sense desar), les de la base de dades que no hi surten i avisos."""
+    # La capçalera és la fila on hi ha una columna «Cognom, Nom…»
+    try:
+        num_capcalera = next(i for i, f in enumerate(files)
+                             if any(_net(c).lower().startswith("cognom") for c in f))
+    except StopIteration:
+        raise CommandError("No he trobat la fila de capçalera («Telèfon», «Cognom, Nom»…).")
+    col = _columnes(files[num_capcalera])
+
+    def valor(fila, camp):
+        i = col.get(camp)
+        return fila[i] if i is not None and i < len(fila) else None
+
+    existents = list(Habitatge.objects.all())
+    per_nom = {h.nom_principal.strip().lower(): h for h in existents}
+    per_telefon = {}
+    for h in existents:
+        if h.telefon:
+            per_telefon.setdefault(h.telefon.split(" / ")[0], []).append(h)
+    numeros = [int(h.codi) for h in existents if h.codi.isdigit()]
+    seguent = max(numeros, default=0) + 1
+    inici_periode = timezone.localdate().replace(day=1)
+
+    noves, canviades, vistes, avisos = [], [], set(), []
+    for num_fila, fila in enumerate(files[num_capcalera + 1:], start=num_capcalera + 2):
+        if not _net(valor(fila, "nom")):
+            continue
+        if _nom(valor(fila, "nom2")):
+            principal, suplent = _nom(valor(fila, "nom")), _nom(valor(fila, "nom2"))
+        else:
+            principal, suplent = separar_noms(valor(fila, "nom"))
+        telefon = _telefon(valor(fila, "telefon"))
+        infants, nens = _enter(valor(fila, "infants")), _enter(valor(fila, "nens"))
+        adults = _enter(valor(fila, "adults"))
+        if adults + _enter(valor(fila, "seniors")) + nens + infants == 0:
+            raise CommandError(f"Fila {num_fila} ({principal}): no hi ha cap persona.")
+        observacions = _net(valor(fila, "observacions"))
+        punts = _enter(valor(fila, "punts")) or None
+        dades = dict(nom_principal=principal, nom_suplent=suplent, telefon=telefon,
+                     adults=adults, nens=nens, infants=infants)
+        if "seniors" in col:
+            dades["seniors"] = _enter(valor(fila, "seniors"))
+
+        # Família que ja hi és: pel nom o, si el nom ha canviat, pel telèfon (si només n'hi ha una)
+        h = per_nom.get(principal.lower())
+        if h is None and telefon:
+            candidates = [c for c in per_telefon.get(telefon.split(" / ")[0], []) if c.pk not in vistes]
+            h = candidates[0] if len(candidates) == 1 else None
+        if h is not None:
+            if h.pk is None or h.pk in vistes:
+                avisos.append(f"Fila {num_fila}: «{principal}» surt dues vegades a l'Excel; només es fa servir la primera.")
+                continue
+            vistes.add(h.pk)
+            canvis = {c: (getattr(h, c), v) for c, v in dades.items() if getattr(h, c) != v}
+            suggerits_abans = TramPunts.punts_per(h.persones_computables)
+            suggerits = TramPunts.punts_per(
+                sum(dades.get(c, getattr(h, c)) for c in ("adults", "seniors", "nens")))
+            if observacions and not h.comentaris:
+                canvis["comentaris"] = (h.comentaris, observacions)
+            if punts and punts != h.punts_periode:
+                canvis["punts_periode"] = (h.punts_periode, punts)
+            elif suggerits != h.punts_periode and (recalcular_punts or h.punts_periode == suggerits_abans):
+                canvis["punts_periode"] = (h.punts_periode, suggerits)
+            if canvis:
+                for camp, (_, nou) in canvis.items():
+                    setattr(h, camp, nou)
+                canviades.append((h, canvis))
+            continue
+
+        nova = Habitatge(
+            codi=f"{seguent:03d}", data_inici_periode=inici_periode, punts_periode=punts,
+            comentaris=observacions,
+            celiac="gluten" in observacions.lower() or "celíac" in observacions.lower(),
+            lactosa="lactosa" in observacions.lower(), **dades)
+        noves.append(nova)
+        per_nom[principal.lower()] = nova
+        seguent += 1
+
+    absents = [h for h in existents if h.pk not in vistes]
+    return noves, canviades, absents, avisos
+
+
 class Command(BaseCommand):
     help = "Importa o actualitza famílies del full «Directori Usuaris» d'un Excel de Serveis Socials."
 
@@ -149,84 +235,9 @@ class Command(BaseCommand):
         except (OSError, ValueError, KeyError) as e:
             raise CommandError(f"No s'ha pogut llegir l'Excel: {e}")
 
-        # La capçalera és la fila on hi ha una columna «Cognom, Nom…»
-        try:
-            num_capcalera = next(i for i, f in enumerate(files)
-                                 if any(_net(c).lower().startswith("cognom") for c in f))
-        except StopIteration:
-            raise CommandError("No he trobat la fila de capçalera («Telèfon», «Cognom, Nom»…).")
-        col = _columnes(files[num_capcalera])
-
-        def valor(fila, camp):
-            i = col.get(camp)
-            return fila[i] if i is not None and i < len(fila) else None
-
-        existents = list(Habitatge.objects.all())
-        per_nom = {h.nom_principal.strip().lower(): h for h in existents}
-        per_telefon = {}
-        for h in existents:
-            if h.telefon:
-                per_telefon.setdefault(h.telefon.split(" / ")[0], []).append(h)
-        numeros = [int(h.codi) for h in existents if h.codi.isdigit()]
-        seguent = max(numeros, default=0) + 1
-        inici_periode = timezone.localdate().replace(day=1)
-
-        noves, canviades, vistes = [], [], set()
-        for num_fila, fila in enumerate(files[num_capcalera + 1:], start=num_capcalera + 2):
-            if not _net(valor(fila, "nom")):
-                continue
-            if _nom(valor(fila, "nom2")):
-                principal, suplent = _nom(valor(fila, "nom")), _nom(valor(fila, "nom2"))
-            else:
-                principal, suplent = separar_noms(valor(fila, "nom"))
-            telefon = _telefon(valor(fila, "telefon"))
-            infants, nens = _enter(valor(fila, "infants")), _enter(valor(fila, "nens"))
-            adults = _enter(valor(fila, "adults"))
-            if adults + _enter(valor(fila, "seniors")) + nens + infants == 0:
-                raise CommandError(f"Fila {num_fila} ({principal}): no hi ha cap persona.")
-            observacions = _net(valor(fila, "observacions"))
-            punts = _enter(valor(fila, "punts")) or None
-            dades = dict(nom_principal=principal, nom_suplent=suplent, telefon=telefon,
-                         adults=adults, nens=nens, infants=infants)
-            if "seniors" in col:
-                dades["seniors"] = _enter(valor(fila, "seniors"))
-
-            # Família que ja hi és: pel nom o, si el nom ha canviat, pel telèfon (si només n'hi ha una)
-            h = per_nom.get(principal.lower())
-            if h is None and telefon:
-                candidates = [c for c in per_telefon.get(telefon.split(" / ")[0], []) if c.pk not in vistes]
-                h = candidates[0] if len(candidates) == 1 else None
-            if h is not None:
-                if h.pk is None or h.pk in vistes:
-                    self.stdout.write(self.style.WARNING(
-                        f"Fila {num_fila}: «{principal}» surt dues vegades a l'Excel; només es fa servir la primera."))
-                    continue
-                vistes.add(h.pk)
-                canvis = {c: (getattr(h, c), v) for c, v in dades.items() if getattr(h, c) != v}
-                suggerits_abans = TramPunts.punts_per(h.persones_computables)
-                suggerits = TramPunts.punts_per(
-                    sum(dades.get(c, getattr(h, c)) for c in ("adults", "seniors", "nens")))
-                if observacions and not h.comentaris:
-                    canvis["comentaris"] = (h.comentaris, observacions)
-                if punts and punts != h.punts_periode:
-                    canvis["punts_periode"] = (h.punts_periode, punts)
-                elif suggerits != h.punts_periode and (recalcular_punts or h.punts_periode == suggerits_abans):
-                    canvis["punts_periode"] = (h.punts_periode, suggerits)
-                if canvis:
-                    for camp, (_, nou) in canvis.items():
-                        setattr(h, camp, nou)
-                    canviades.append((h, canvis))
-                continue
-
-            nova = Habitatge(
-                codi=f"{seguent:03d}", data_inici_periode=inici_periode, punts_periode=punts,
-                comentaris=observacions,
-                celiac="gluten" in observacions.lower() or "celíac" in observacions.lower(),
-                lactosa="lactosa" in observacions.lower(), **dades)
-            noves.append(nova)
-            per_nom[principal.lower()] = nova
-            seguent += 1
-
+        noves, canviades, absents, avisos = planifica_registre(files, recalcular_punts)
+        for avis in avisos:
+            self.stdout.write(self.style.WARNING(avis))
         for h in noves:
             linia = (f"NOVA {h.codi}  {h.nom_principal:<40} suplent: {h.nom_suplent or '—':<28} "
                      f"tel: {h.telefon:<24} A{h.adults} S{h.seniors} N{h.nens} I{h.infants}")
@@ -236,7 +247,6 @@ class Command(BaseCommand):
         for h, canvis in canviades:
             self.stdout.write(f"CANVI {h.codi}  " + " · ".join(
                 f"{camp}: «{abans}» → «{despres}»" for camp, (abans, despres) in canvis.items()))
-        absents = [h for h in existents if h.pk not in vistes]
         for h in absents:
             self.stdout.write(self.style.WARNING(
                 f"{h.codi} {h.nom_principal} no surt a l'Excel (no s'hi fa res)."))

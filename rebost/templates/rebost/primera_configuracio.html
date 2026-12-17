@@ -15,7 +15,8 @@
   <div class="caixa">
     <h2 style="margin-top:0">1. Començar de zero</h2>
     <p style="margin-top:0">Creeu l'usuari d'administració. Amb aquest usuari, després podreu crear els de cada persona
-      a <i>Tauler › Usuaris</i>. El catàleg de productes ja s'ha carregat.</p>
+      a <i>Tauler › Usuaris</i>. El programa comença buit: les famílies i el catàleg de productes es poden
+      crear al programa o importar d'un fitxer a <i>Tauler › Importar i exportar</i>.</p>
     <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="accio" value="administrador">
       {% for camp in form_admin %}
         <label for="{{ camp.id_for_label }}">{{ camp.label }}</label>

@@ -32,6 +32,11 @@ Cada persona només veu el que li permet el seu rol.
 - **Informes**: què surt més, què s'esgota, què no surt i què cal comprar. Es poden descarregar per a l'Ajuntament.
 - **Etiquetes**: etiquetes de prestatgeria (24 per full A4) amb el nom, els punts i el codi de cada producte.
 - **Tauler d'administració**: configuració, usuaris i permisos, còpies de seguretat, registre d'activitat i actualitzacions.
+- **Importar i exportar**: les famílies, les categories i els productes (amb l'estoc) en un sol fitxer d'Excel, per
+  passar-los a un altre ordinador o carregar-los en una instal·lació nova. Abans d'importar es mostra què canviarà.
+  També s'hi pot importar el registre de Serveis Socials.
+
+Una instal·lació nova comença buida: no porta cap família ni cap producte.
 
 Cada persona pot triar el mode **clar**, **fosc** o **automàtic**.
 

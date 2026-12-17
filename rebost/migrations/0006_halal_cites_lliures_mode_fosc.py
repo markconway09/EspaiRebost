@@ -1,23 +1,16 @@
-"""- Producte: «no és halal» passa a «és halal» (marcat = sí que ho és).
-  Els productes del catàleg inicial queden marcats segons NO_HALAL; la resta, a l'inrevés del que tenien.
+"""- Producte: «no és halal» passa a «és halal» (marcat = sí que ho és): cada producte, a l'inrevés del que tenia.
 - Configuració: s'acaba el límit de famílies per franja (s'hi poden posar totes les que calgui)
   i s'afegeix el mode fosc.
 """
 
 from django.db import migrations, models
 
-from rebost.cataleg_inicial import NO_HALAL, PRODUCTES
-
-CODIS_CATALEG = {p[0] for productes in PRODUCTES.values() for p in productes}
 
 
 def halal_endavant(apps, schema_editor):
     Producte = apps.get_model("rebost", "Producte")
     for p in Producte.objects.all():
-        if p.codi in CODIS_CATALEG:
-            p.es_halal = p.codi not in NO_HALAL
-        else:
-            p.es_halal = not p.no_halal
+        p.es_halal = not p.no_halal
         p.save(update_fields=["es_halal"])
 
 

@@ -1,0 +1,109 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Importar i exportar · Tauler{% endblock %}
+{% block tauler %}
+<h1>Importar i exportar</h1>
+<p class="sec" style="margin-top:0">Les famílies, les categories i els productes (amb l'estoc) en un sol fitxer d'Excel.
+  Serveix per passar les dades a un altre ordinador, per carregar el catàleg en una instal·lació nova
+  o per revisar-les i corregir-les amb l'Excel.</p>
+
+{% if pla %}
+<h2>Què s'importarà de <code>{{ importacio.nom }}</code></h2>
+
+{% if pla.errors %}
+<div class="caixa avis-clau">
+  <b>El fitxer té errors i no s'importarà res.</b> Corregiu-los a l'Excel i torneu-lo a pujar.
+  <ul style="margin:.5rem 0 0">{% for e in pla.errors|slice:":50" %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% if pla.errors|length > 50 %}<p class="sec" style="margin-bottom:0">… i {{ pla.errors|length|add:"-50" }} errors més.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if pla.avisos %}
+<div class="caixa">
+  <b>Avisos</b>
+  <ul style="margin:.5rem 0 0">{% for a in pla.avisos %}<li>{{ a }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if pla.format == "registre" %}
+<p class="sec">És el registre de Serveis Socials (full «Directori Usuaris»). Les famílies es busquen pel nom
+  o, si ha canviat, pel telèfon; els comentaris només s'omplen si eren buits.</p>
+{% endif %}
+
+<div class="taula-scroll"><table class="taula">
+  <tr class="cap"><th></th><th class="num">Per afegir</th><th class="num">Per actualitzar</th><th class="num">Sense canvis</th><th class="num">No surten al fitxer</th></tr>
+  {% for s in pla.seccions %}
+  <tr><td><b>{{ s.titol }}</b></td><td class="num">{{ s.nous|length }}</td><td class="num">{{ s.modificats|length }}</td>
+    <td class="num">{{ s.iguals }}</td><td class="num">{{ s.absents|length }}</td></tr>
+  {% endfor %}
+  {% if pla.estoc %}<tr><td><b>Estoc</b></td><td colspan="4">{{ pla.estoc|length }} productes canvien d'estoc (es desa com a «ajust d'inventari»)</td></tr>{% endif %}
+</table></div>
+
+{% for s in pla.seccions %}
+  {% if s.canvis %}
+  <details class="caixa" style="margin-top:.8rem">
+    <summary><b>{{ s.titol }}:</b> {{ s.nous|length }} {{ s.text_nous }} i {{ s.modificats|length }} {{ s.text_modificats }}</summary>
+    <ul style="margin:.6rem 0 0">
+      {% for c in s.canvis %}
+      <li>{% if c.nou %}<b>{% if s.femeni %}Nova{% else %}Nou{% endif %}</b> · {% endif %}<code>{{ c.codi }}</code> {{ c.nom }}
+        {% if c.canvis %}<ul class="sec">{% for camp, abans, despres in c.canvis %}<li>{{ camp }}: {{ abans }} → <b>{{ despres }}</b></li>{% endfor %}</ul>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% if s.absents %}
+  <details class="caixa" style="margin-top:.8rem">
+    <summary><b>{{ s.titol }} que no surten al fitxer:</b> {{ s.absents|length }} (no es toquen)</summary>
+    <ul class="sec" style="margin:.6rem 0 0">{% for a in s.absents %}<li>{{ a }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+{% endfor %}
+{% if pla.estoc %}
+<details class="caixa" style="margin-top:.8rem">
+  <summary><b>Estoc:</b> {{ pla.estoc|length }} productes</summary>
+  <ul style="margin:.6rem 0 0">{% for p, abans, despres in pla.estoc %}<li><code>{{ p.codi }}</code> {{ p.nom }}: {{ abans }} → <b>{{ despres }}</b></li>{% endfor %}</ul>
+</details>
+{% endif %}
+
+<div class="accions" style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap">
+  {% if not pla.errors and pla.hi_ha_canvis %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="confirmar"><input type="hidden" name="id" value="{{ importacio.id }}">
+    <button class="boto" type="submit">Importar</button></form>
+  {% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="cancellar">
+    <button class="boto secundari" type="submit">{% if pla.errors or not pla.hi_ha_canvis %}Tornar{% else %}Cancel·lar{% endif %}</button></form>
+</div>
+{% if not pla.errors and not pla.hi_ha_canvis %}<p class="sec">No hi ha res a canviar: les dades ja són les del fitxer.</p>{% endif %}
+<p class="sec petit">Abans d'importar es fa una còpia de seguretat. No s'esborra res: el que no surt al fitxer es queda com està.</p>
+
+{% else %}
+
+<h2>Exportar</h2>
+<div class="caixa">
+  <p style="margin-top:0">Un fitxer amb tres fulls: <b>Famílies</b> ({{ comptes.families }}), <b>Categories</b> ({{ comptes.categories }})
+    i <b>Productes</b> ({{ comptes.productes }}, amb l'estoc d'ara). No hi ha els lliuraments ni els usuaris:
+    per a una còpia de tot, feu servir les <a href="{% url 'tauler_copies' %}">còpies de seguretat</a>.</p>
+  <div class="caixa avis-clau" style="margin-bottom:.8rem">
+    <b>El fitxer porta les dades personals de les famílies sense xifrar.</b> Guardeu-lo en un lloc segur
+    i esborreu-lo quan ja no el necessiteu.
+  </div>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="exportar">
+    <button class="boto" type="submit">{% include "rebost/_icona.html" with nom="descarregar" %} Descarregar el fitxer</button></form>
+</div>
+
+<h2>Importar</h2>
+<div class="caixa">
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accio" value="analitzar">
+    <p style="margin-top:0"><input type="file" name="fitxer" accept=".xlsx" required></p>
+    <p><label><input type="checkbox" name="estoc" checked> Posar també l'estoc del fitxer</label>
+      <br><span class="sec petit">Si està marcat, l'estoc de cada producte passa a ser el del fitxer (queda com a ajust d'inventari).
+      Desmarqueu-ho si només voleu el catàleg.</span></p>
+    <button class="boto" type="submit">Revisar el fitxer</button>
+  </form>
+  <p class="sec petit" style="margin-bottom:0">Primer es mostra què canviarà; no es desa res fins que no ho confirmeu.
+    Cada fila es busca pel codi: el que és nou s'afegeix i el que ha canviat s'actualitza. No s'esborra mai res.
+    Es pot importar el fitxer exportat aquí (o només algun dels seus fulls), el llistat de famílies de Serveis Socials
+    i el registre de Serveis Socials (full «Directori Usuaris»).</p>
+</div>
+{% endif %}
+{% endblock %}

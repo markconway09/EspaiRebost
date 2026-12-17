@@ -142,4 +142,4 @@ class PaginaActualitzacionsTest(TestCase):
                 mock.patch.object(actualitzacions.urllib.request, "urlopen",
                                   side_effect=actualitzacions.urllib.error.URLError("sense xarxa")):
             r = self.client.post(reverse("tauler_actualitzacions"), {"accio": "comprovar"}, follow=True)
-            self.assertContains(r, "No hi ha connexió a internet")
+            self.assertContains(r, "connectar amb GitHub. Detall: sense xarxa")

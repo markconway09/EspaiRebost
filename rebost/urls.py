@@ -72,6 +72,7 @@ urlpatterns = [
     path("tauler/xifratge/clau/", t.tauler_clau_descarregar, name="tauler_clau_descarregar"),
     path("tauler/activitat/", t.tauler_activitat, name="tauler_activitat"),
     path("tauler/manteniment/", t.tauler_manteniment, name="tauler_manteniment"),
+    path("tauler/importar-exportar/", t.tauler_intercanvi, name="tauler_intercanvi"),
     path("tauler/actualitzacions/", t.tauler_actualitzacions, name="tauler_actualitzacions"),
     path("tauler/actualitzacions/estat/", t.tauler_actualitzacions_estat, name="tauler_actualitzacions_estat"),
     # Adreça antiga de la configuració

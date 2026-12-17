@@ -4,7 +4,8 @@
    importades), es fa una CÒPIA DE SEGURETAT abans de tocar res: les migracions no es poden desfer,
    i aquesta còpia és la manera de tornar enrere.
 2. Es refusa engegar una versió MÉS ANTIGA que la que ja ha fet servir aquestes dades.
-3. S'apliquen les migracions de la base de dades i, si és buida, es carrega el catàleg inicial.
+3. S'apliquen les migracions i es crea la configuració inicial (trams de punts i rols), si no hi és.
+   No es carrega cap producte: el catàleg es crea al programa o s'importa d'un fitxer.
 """
 
 import io
@@ -68,9 +69,7 @@ def prepara(sortida=None) -> str | None:
 
     call_command("migrate", interactive=False, verbosity=0, stdout=sortida)
 
-    from .models import Categoria
-    if not Categoria.objects.exists():
-        call_command("carregar_dades_inicials", stdout=sortida)
+    call_command("carregar_dades_inicials", stdout=sortida)
 
     if anterior != __version__:
         fitxer_versio().write_text(__version__, encoding="utf-8")

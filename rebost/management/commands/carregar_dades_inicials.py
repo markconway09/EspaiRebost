@@ -1,62 +1,33 @@
-"""Carrega categories, productes, trams de punts i els rols d'usuari.
+"""Carrega la configuració inicial: els trams de punts (si no n'hi ha) i els rols d'usuari.
 
-Es pot executar tantes vegades com calgui: no duplica res ni sobreescriu els
-punts o màxims que ja s'hagin canviat a mà (excepte amb --sobreescriure).
+No carrega cap categoria ni producte: el catàleg de cada Espai Rebost es crea al programa o
+s'importa d'un fitxer (Tauler › Importar i exportar). Es pot executar tantes vegades com calgui.
 """
-
-from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 
-from rebost.cataleg_inicial import (CATEGORIES, CONTE_GLUTEN, CONTE_LACTOSA, NO_HALAL,
-                                    PRODUCTES, TRAMS_PUNTS)
-from rebost.models import Categoria, Configuracio, Producte, TramPunts
+from rebost.models import Configuracio, TramPunts
 from rebost.permisos import grups_de_rols
 
+# Punts al mes segons les persones de 4 anys o més: (mínim, màxim, punts). Es canvien al programa.
+TRAMS_PUNTS = [(1, 1, 125), (2, 2, 135), (3, 3, 155), (4, 4, 170), (5, 5, 215), (6, 6, 225), (7, 7, 255),
+               (8, 99, 275)]
+
+
 class Command(BaseCommand):
-    help = "Carrega el catàleg inicial de productes, els trams de punts i els grups d'usuaris."
+    help = "Crea els trams de punts (si no n'hi ha) i els grups dels rols d'usuari."
 
     def add_arguments(self, parser):
         parser.add_argument("--sobreescriure", action="store_true",
-                            help="Torna a posar els noms, punts i màxims del catàleg inicial.")
+                            help="Torna a posar els trams de punts per defecte.")
 
     def handle(self, *args, sobreescriure=False, **opts):
-        for ordre, (codi, nom, desc, color) in enumerate(CATEGORIES, start=1):
-            Categoria.objects.update_or_create(
-                codi=codi, defaults={"nom": nom, "descripcio": desc, "ordre": ordre * 10, "color": color})
-
-        nous = 0
-        for codi_cat, productes in PRODUCTES.items():
-            cat = Categoria.objects.get(codi=codi_cat)
-            for codi, nom, unitat, punts, max_petit, max_gran in productes:
-                valors = {
-                    "punts": Decimal(punts),
-                    "max_petit": max_petit,
-                    "max_gran": max_gran,
-                    "conte_gluten": codi in CONTE_GLUTEN,
-                    "conte_lactosa": codi in CONTE_LACTOSA,
-                    "es_halal": codi not in NO_HALAL,
-                }
-                p, creat = Producte.objects.get_or_create(
-                    codi=codi, defaults={"categoria": cat, "nom": nom, "unitat": unitat, **valors})
-                if creat:
-                    nous += 1
-                elif sobreescriure:
-                    valors |= {"categoria": cat, "nom": nom, "unitat": unitat}
-                    for k, v in valors.items():
-                        setattr(p, k, v)
-                    p.save()
-
         Configuracio.actual()
-
         if sobreescriure or not TramPunts.objects.exists():
             TramPunts.objects.all().delete()
             for mn, mx, punts in TRAMS_PUNTS:
                 TramPunts.objects.create(persones_min=mn, persones_max=mx, punts=punts)
-
         # Grups dels rols (sense permisos: els permisos van a cada usuari, vegeu rebost/permisos.py)
         grups = grups_de_rols()
-
         self.stdout.write(self.style.SUCCESS(
-            f"Fet: {Categoria.objects.count()} categories, {Producte.objects.count()} productes "
-            f"({nous} de nous), {TramPunts.objects.count()} trams de punts, {len(grups)} rols."))
+            f"Fet: {TramPunts.objects.count()} trams de punts, {len(grups)} rols."))

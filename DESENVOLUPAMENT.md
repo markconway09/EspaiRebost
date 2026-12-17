@@ -11,7 +11,7 @@ python -m venv .venv
 .venv\Scripts\activate        # a Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py dades_demo   # NOMÉS per provar: crea famílies d'exemple, estoc i usuaris
+python manage.py dades_demo   # NOMÉS per provar: crea famílies d'exemple, un catàleg de prova, estoc i usuaris
 python manage.py runserver 0.0.0.0:8000
 ```
 
@@ -48,6 +48,8 @@ al port 8000 (`REBOST_PORT` per canviar-lo). Les dades van a `dades/` o a la car
   El llindar i si compten els infants es canvien a *Tauler › Tenda i límits*.
 
 ## Importar famílies d'un Excel
+
+Es pot fer des del programa (Tauler › Importar i exportar) o amb l'ordre:
 
 Del full «Directori Usuaris» (telèfon, «Cognom, Nom», menors 0-3, menors 4-12, adults, sèniors, punts, tècnic, observacions).
 El nom suplent surt de la columna «Cognom, Nom 2» o, si no n'hi ha, del segon nom de «Cognom, Nom» (separat per «/» o «i»).
@@ -87,11 +89,12 @@ dates no van xifrats (calen per obrir l'expedient i calcular els períodes). La 
 - `rebost/models.py`: dades i regles (punts, estoc, màxims)
 - `rebost/views.py`, `vistes_gestio.py`, `vistes_serveis.py`, `vistes_tauler.py`, `vistes_configuracio.py`: pantalles
 - `rebost/templates/rebost/`, `rebost/static/rebost/`: plantilles, estil i JavaScript
-- `rebost/cataleg_inicial.py`: llistat inicial de productes
 - `rebost/cites.py`: franges, calendari i programació de cites
 - `rebost/permisos.py`: catàleg de permisos i rols
 - `rebost/excel.py`: lectura i escriptura de fitxers Excel sense dependències
-- `rebost/arrencada.py`: en engegar, còpia si ha canviat la versió, migracions i catàleg inicial
+- `rebost/intercanvi.py`: exportar i importar famílies, categories i productes (Tauler › Importar i exportar)
+- `rebost/arrencada.py`: en engegar, còpia si ha canviat la versió, migracions, trams de punts i rols
+  (no hi ha cap catàleg al codi: una instal·lació nova no té categories ni productes)
 - `rebost/primera.py`: primera configuració (crear l'administrador o importar dades)
 - `rebost/actualitzacions.py`: comprovar, descarregar, verificar i instal·lar versions noves
 - `rebost/management/commands/`: ordres (`carregar_dades_inicials`, `dades_demo`, `buidar_dades`, `copia_seguretat`, `importar_families`)

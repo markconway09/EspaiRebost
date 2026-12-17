@@ -12,9 +12,29 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from decimal import Decimal
+
 from rebost.permisos import ROLS, aplicar
-from rebost.models import (ErrorLliurament, Habitatge, Lliurament,
+from rebost.models import (Categoria, ErrorLliurament, Habitatge, Lliurament,
                            MovimentEstoc, Producte)
+
+# Catàleg de PROVA (inventat): només perquè es pugui provar la tenda si no hi ha cap producte.
+CATALEG_PROVA = {
+    ("PX", "Làctics (prova)", "#4a7fb5"): [
+        ("PX01", "Llet sencera", "1 l", "1", 6, 10, {"conte_lactosa": True}),
+        ("PX02", "Iogurt natural", "pack de 4", "1.5", 2, 3, {"conte_lactosa": True}),
+    ],
+    ("PY", "Conserves (prova)", "#b5784a"): [
+        ("PY01", "Cigrons cuits", "pot de 400 g", "1", 4, 6, {}),
+        ("PY02", "Tonyina en oli", "pack de 3", "2", 2, 3, {}),
+        ("PY03", "Tomàquet triturat", "pot de 400 g", "0.5", 4, 6, {}),
+    ],
+    ("PZ", "Esmorzar (prova)", "#8a5bb5"): [
+        ("PZ01", "Galetes", "paquet de 500 g", "1.5", 2, 3, {"conte_gluten": True}),
+        ("PZ02", "Cereals", "caixa de 375 g", "2", 1, 2, {"conte_gluten": True}),
+        ("PZ03", "Cacau en pols", "pot de 400 g", "2", 1, 1, {}),
+    ],
+}
 
 # Habitatges d'exemple de l'apartat «Expedient habitatge» del document (fictici).
 HABITATGES = [
@@ -43,6 +63,13 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         call_command("carregar_dades_inicials")
+        if not Producte.objects.exists():
+            for ordre, ((codi_cat, nom_cat, color), productes) in enumerate(CATALEG_PROVA.items(), start=1):
+                cat, _ = Categoria.objects.get_or_create(codi=codi_cat, defaults={
+                    "nom": nom_cat, "color": color, "ordre": ordre * 10})
+                for codi, nom, unitat, punts, petit, gran, extra in productes:
+                    Producte.objects.create(codi=codi, categoria=cat, nom=nom, unitat=unitat, punts=Decimal(punts),
+                                            max_petit=petit, max_gran=gran, **extra)
 
         avui = timezone.localdate()
         for codi, nom, suplent, a, n, i, esp, alergies, comentaris in HABITATGES:

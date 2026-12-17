@@ -35,8 +35,15 @@ else:  # des del codi font: python escriptori/inici.py
 def missatge(text, error=False, pregunta=False):
     """Finestra de Windows amb un missatge. Amb pregunta=True, retorna True si es respon «Sí»."""
     estil = (0x10 if error else 0x20 if pregunta else 0x40) | (0x04 if pregunta else 0)
-    resposta = ctypes.windll.user32.MessageBoxW(None, str(text), "Espai Rebost", estil | 0x10000)
+    estil |= 0x10000 | 0x40000 | 0x2000  # MB_SETFOREGROUND | MB_TOPMOST | MB_TASKMODAL
+    resposta = ctypes.windll.user32.MessageBoxW(None, str(text), "Espai Rebost", estil)
     return resposta == 6
+
+
+def en_un_fil(funcio):
+    """Executa `funcio` en un fil a part. Les accions del menú de la icona s'executen dins del
+    tractament del clic que envia Windows: una finestra oberta allà pot quedar sense respondre."""
+    return lambda *_: threading.Thread(target=funcio, daemon=True).start()
 
 
 def ja_en_marxa() -> bool:
@@ -147,16 +154,22 @@ def engega():
         return lambda *_: webbrowser.open(local + ruta)
 
     def atura(*_):
-        print("S'atura el programa.")
+        print("S'atura el programa.", flush=True)
+        threading.Timer(5, os._exit, args=[0]).start()  # passi el que passi, en 5 s s'ha aturat
         try:
             icona.stop()
-        finally:
             servidor.close()
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+        finally:
             os._exit(0)
 
-    def demana_aturar(*_):
-        if missatge("Si l'atureu, les tauletes deixaran de funcionar fins que el torneu a engegar.\n\n"
-                    "Aturar l'Espai Rebost?", pregunta=True):
+    def demana_aturar():
+        print("Es demana si s'ha d'aturar.", flush=True)
+        si = missatge("Si l'atureu, les tauletes deixaran de funcionar fins que el torneu a engegar.\n\n"
+                      "Aturar l'Espai Rebost?", pregunta=True)
+        print(f"Resposta: {'sí' if si else 'no'}.", flush=True)
+        if si:
             atura()
 
     def adreces():
@@ -174,7 +187,7 @@ def engega():
         pystray.MenuItem("Actualitzacions…", obre("/tauler/actualitzacions/")),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(f"Versió {__version__}", None, enabled=False),
-        pystray.MenuItem("Aturar l'Espai Rebost", demana_aturar),
+        pystray.MenuItem("Aturar l'Espai Rebost", en_un_fil(demana_aturar)),
     )
     icona = pystray.Icon("EspaiRebost", dibuixa(64), f"Espai Rebost {__version__} · en marxa", menu)
     actualitzacions.atura_programa = atura

@@ -160,10 +160,12 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
     columnes: llista de (títol, amplada, tipus); tipus és text, llarg, enter, num, data o sino.
     files: llista de llistes de valors, en el mateix ordre que les columnes.
     """
-    nom_full = re.sub(r"[\[\]:*?/\\]", "", nom_full)[:31] or "Full1"
+    return escriure_llibre([(nom_full, columnes, files)], color=color)
+
+
+def _xml_full(columnes, files):
     ultima = _lletra(len(columnes) - 1)
     num_files = len(files) + 1
-
     cols = "".join(f'<col min="{i + 1}" max="{i + 1}" width="{amplada}" customWidth="1"/>'
                    for i, (_, amplada, _) in enumerate(columnes))
     xml_files = ['<row r="1" ht="30" customHeight="1">' + "".join(
@@ -172,8 +174,7 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
     for n, fila in enumerate(files, start=2):
         xml_files.append(f'<row r="{n}">' + "".join(
             _cella(f"{_lletra(i)}{n}", valor, columnes[i][2]) for i, valor in enumerate(fila)) + "</row>")
-
-    full = (
+    return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<worksheet xmlns="{_NS}" xmlns:r="{_NS_R}">'
         f'<dimension ref="A1:{ultima}{num_files}"/>'
@@ -187,16 +188,27 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
         '<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
         '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
         '</worksheet>'
-    )
+    ), f"$A$1:${ultima}${num_files}"
+
+
+def escriure_llibre(fulls, color="2F6B45"):
+    """Crea un .xlsx amb diversos fulls i en retorna els bytes. fulls: llista de (nom, columnes, files)."""
+    noms, xmls, rangs = [], [], []
+    for nom_full, columnes, files in fulls:
+        nom = re.sub(r"[\[\]:*?/\\]", "", nom_full)[:31] or f"Full{len(noms) + 1}"
+        xml, rang = _xml_full(columnes, files)
+        noms.append(nom); xmls.append(xml); rangs.append(rang)
+
     llibre = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        f'<workbook xmlns="{_NS}" xmlns:r="{_NS_R}">'
-        f'<sheets><sheet name="{_text(nom_full)}" sheetId="1" r:id="rId1"/></sheets>'
-        '<definedNames>'
-        f'<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'
-        f"'{_text(nom_full)}'!$A$1:${ultima}${num_files}</definedName>"
-        f"<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">'{_text(nom_full)}'!$1:$1</definedName>"
-        '</definedNames></workbook>'
+        f'<workbook xmlns="{_NS}" xmlns:r="{_NS_R}"><sheets>'
+        + "".join(f'<sheet name="{_text(nom)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>' for i, nom in enumerate(noms))
+        + '</sheets><definedNames>'
+        + "".join(f'<definedName name="_xlnm._FilterDatabase" localSheetId="{i}" hidden="1">'
+                  f"'{_text(nom)}'!{rangs[i]}</definedName>" for i, nom in enumerate(noms))
+        + "".join(f"<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"{i}\">'{_text(nom)}'!$1:$1</definedName>"
+                  for i, nom in enumerate(noms))
+        + '</definedNames></workbook>'
     )
     tipus_contingut = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -205,9 +217,10 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/xl/workbook.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet1.xml" '
-        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '<Override PartName="/xl/styles.xml" '
+        + "".join(f'<Override PartName="/xl/worksheets/sheet{i + 1}.xml" '
+                  'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                  for i in range(len(noms)))
+        + '<Override PartName="/xl/styles.xml" '
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
         '</Types>'
     )
@@ -220,10 +233,10 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
     rels_llibre = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<Relationships xmlns="{_NS_PKG}">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
-        'worksheet" Target="worksheets/sheet1.xml"/>'
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
-        'styles" Target="styles.xml"/></Relationships>'
+        + "".join(f'<Relationship Id="rId{i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+                  f'relationships/worksheet" Target="worksheets/sheet{i + 1}.xml"/>' for i in range(len(noms)))
+        + f'<Relationship Id="rId{len(noms) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
+        'relationships/styles" Target="styles.xml"/></Relationships>'
     )
 
     color = re.sub(r"[^0-9A-Fa-f]", "", color)[:6].upper().rjust(6, "0")
@@ -234,5 +247,6 @@ def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
         z.writestr("xl/workbook.xml", llibre)
         z.writestr("xl/_rels/workbook.xml.rels", rels_llibre)
         z.writestr("xl/styles.xml", _ESTILS.replace("{color}", color))
-        z.writestr("xl/worksheets/sheet1.xml", full)
+        for i, xml in enumerate(xmls):
+            z.writestr(f"xl/worksheets/sheet{i + 1}.xml", xml)
     return sortida.getvalue()

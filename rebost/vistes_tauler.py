@@ -28,7 +28,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import __version__, actualitzacions, xifratge
+from . import __version__, actualitzacions, intercanvi, xifratge
 from . import permisos
 from .forms import CategoriaForm, UsuariForm, form_configuracio, seccions
 from .models import (Activitat, Categoria, Configuracio, Habitatge, Lliurament, MovimentEstoc,
@@ -63,6 +63,7 @@ MENU = [
         ("tauler_xifratge", "Xifratge", "cadenat", _algun(P_CONFIG, P_ADMIN)),
         ("tauler_activitat", "Activitat", "lliuraments", _algun(P_ADMIN)),
         ("tauler_manteniment", "Manteniment", "admin", _algun(P_ADMIN)),
+        ("tauler_intercanvi", "Importar i exportar", "intercanvi", _algun(P_ADMIN)),
         ("tauler_actualitzacions", "Actualitzacions", "descarregar", _algun(P_ADMIN)),
     ]),
 ]
@@ -577,3 +578,93 @@ def tauler_actualitzacions(request):
 def tauler_actualitzacions_estat(request):
     """Per a la pàgina mentre s'actualitza: en quin punt està (i la versió que respon)."""
     return JsonResponse({**actualitzacions.estat_feina(), "versio": __version__})
+
+
+# ---------------------------------------------------------------------------
+# Importar i exportar (famílies, categories i productes en un Excel)
+# ---------------------------------------------------------------------------
+
+def _carpeta_importacions():
+    carpeta = Path(settings.DADES_DIR) / "importacions"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return carpeta
+
+
+def _esborra_importacio(request):
+    """Treu de la sessió el fitxer pujat i l'esborra (té dades personals sense xifrar).
+    També esborra els que hagin quedat d'altres vegades (de més d'un dia)."""
+    info = request.session.pop("importacio", None)
+    carpeta = _carpeta_importacions()
+    if info:
+        (carpeta / f"{info['id']}.xlsx").unlink(missing_ok=True)
+    limit = timezone.now().timestamp() - 86400
+    for f in carpeta.glob("*.xlsx"):
+        if f.stat().st_mtime < limit:
+            f.unlink(missing_ok=True)
+
+
+@pagina_tauler("tauler_intercanvi")
+def tauler_intercanvi(request):
+    import secrets
+
+    accio = request.POST.get("accio") if request.method == "POST" else None
+    if accio == "exportar":
+        color = Configuracio.actual().color_principal or "#2f6b45"
+        contingut, comptes = intercanvi.exporta(color=color)
+        Activitat.registra(request.user, Activitat.SISTEMA,
+                           "Ha exportat les dades a un fitxer (" + ", ".join(
+                               f"{n} {nom.lower()}" for nom, n in comptes.items()) + ")")
+        resposta = HttpResponse(
+            contingut, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        resposta["Content-Disposition"] = (
+            f'attachment; filename="espai_rebost_dades_{timezone.localdate():%Y%m%d}.xlsx"')
+        return resposta
+
+    if accio == "analitzar":
+        fitxer = request.FILES.get("fitxer")
+        if not fitxer or not fitxer.name.lower().endswith(".xlsx"):
+            messages.error(request, "Trieu un fitxer d'Excel (.xlsx).")
+            return redirect("tauler_intercanvi")
+        _esborra_importacio(request)
+        ident = secrets.token_hex(8)
+        with open(_carpeta_importacions() / f"{ident}.xlsx", "wb") as desti:
+            for tros in fitxer.chunks():
+                desti.write(tros)
+        request.session["importacio"] = {"id": ident, "nom": Path(fitxer.name).name[:120],
+                                         "estoc": bool(request.POST.get("estoc"))}
+        return redirect("tauler_intercanvi")
+
+    info = request.session.get("importacio")
+    cami = _carpeta_importacions() / f"{info['id']}.xlsx" if info else None
+    if info and not cami.exists():
+        _esborra_importacio(request)
+        info = None
+
+    if accio == "cancellar":
+        _esborra_importacio(request)
+        messages.info(request, "No s'ha importat res.")
+        return redirect("tauler_intercanvi")
+
+    if accio == "confirmar":
+        if not info or request.POST.get("id") != info["id"]:
+            messages.error(request, "Aquesta importació ja no hi és. Torneu a pujar el fitxer.")
+            return redirect("tauler_intercanvi")
+        pla = intercanvi.analitza(cami, amb_estoc=info["estoc"])
+        if pla.errors:
+            messages.error(request, "El fitxer té errors: no s'ha importat res.")
+            return redirect("tauler_intercanvi")
+        try:
+            call_command("copia_seguretat", stdout=io.StringIO())
+        except Exception as e:  # noqa: BLE001 - sense còpia no s'importa
+            messages.error(request, f"No s'ha pogut fer la còpia de seguretat abans d'importar: {e}")
+            return redirect("tauler_intercanvi")
+        resum = intercanvi.aplica(pla, request.user, info["nom"])
+        _esborra_importacio(request)
+        messages.success(request, f"Importat ({resum}). Abans s'ha fet una còpia de seguretat.")
+        return redirect("tauler_intercanvi")
+
+    context = {"comptes": {"families": Habitatge.objects.count(), "categories": Categoria.objects.count(),
+                           "productes": Producte.objects.count()}}
+    if info:
+        context.update(importacio=info, pla=intercanvi.analitza(cami, amb_estoc=info["estoc"]))
+    return render_tauler(request, "rebost/tauler/intercanvi.html", "tauler_intercanvi", context)

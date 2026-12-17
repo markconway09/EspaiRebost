@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -93,10 +94,40 @@ def _fitxer_estat() -> Path:
     return _carpeta() / "darrera_comprovacio.json"
 
 
+def _context_ssl():
+    """Comprova els certificats com el navegador (amb el verificador de Windows, que descarrega sol els
+    certificats arrel que falten). El de Python només mira els que Windows ja té desats, i en un ordinador
+    nou sovint no hi és el de GitHub: llavors semblava que no hi havia internet."""
+    import ssl
+    try:
+        import truststore
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:  # noqa: BLE001 - si no hi és, el de Python
+        return ssl.create_default_context()
+
+
 def _demana(url: str, timeout=15):
     req = urllib.request.Request(url, headers={
         "Accept": "application/vnd.github+json", "User-Agent": f"EspaiRebost/{__version__}"})
-    return urllib.request.urlopen(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout, context=_context_ssl())
+
+
+def _explica_error_xarxa(e) -> str:
+    """Un missatge entenedor, amb el detall tècnic (també al registre) per poder saber què ha passat."""
+    import ssl
+    motiu = getattr(e, "reason", e)
+    print(f"[actualitzacions] Error en connectar amb GitHub: {e!r}", file=sys.stderr, flush=True)
+    if isinstance(motiu, ssl.SSLCertVerificationError) or isinstance(e, ssl.SSLCertVerificationError):
+        text = "No s'ha pogut verificar la connexió segura amb GitHub (certificat)."
+    elif isinstance(motiu, ssl.SSLError):
+        text = "La connexió segura amb GitHub ha fallat."
+    elif isinstance(motiu, (TimeoutError, socket.timeout)):
+        text = "GitHub no ha respost a temps."
+    elif isinstance(motiu, socket.gaierror):
+        text = "No s'ha trobat github.com: no hi ha internet o el nom no es resol."
+    else:
+        text = "No s'ha pogut connectar amb GitHub."
+    return f"{text} Detall: {motiu}"
 
 
 def comprova_github() -> dict:
@@ -119,8 +150,8 @@ def comprova_github() -> dict:
     except urllib.error.HTTPError as e:
         resultat["error"] = ("Encara no hi ha cap versió publicada a GitHub." if e.code == 404
                              else f"GitHub ha respost amb un error ({e.code}).")
-    except (urllib.error.URLError, TimeoutError, OSError):
-        resultat["error"] = "No hi ha connexió a internet (o GitHub no respon)."
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        resultat["error"] = _explica_error_xarxa(e)
     except (ErrorActualitzacio, ValueError, KeyError) as e:
         resultat["error"] = str(e) or "La resposta de GitHub no s'entén."
     temp = _fitxer_estat().with_suffix(".tmp")
@@ -247,7 +278,8 @@ def _feina_en_fil(funcio, *args):
         except ErrorActualitzacio as e:
             _posa(fase="error", error=str(e), missatge="")
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            _posa(fase="error", error=f"No s'ha pogut descarregar l'actualització ({e}).", missatge="")
+            _posa(fase="error", error=f"No s'ha pogut descarregar l'actualització. {_explica_error_xarxa(e)}",
+                  missatge="")
         except Exception as e:  # noqa: BLE001 - es mostra al tauler
             _posa(fase="error", error=f"Error inesperat: {e}", missatge="")
     threading.Thread(target=executa, name="actualitzacio", daemon=True).start()
