@@ -35,7 +35,7 @@ al port 8000 (`REBOST_PORT` per canviar-lo). Les dades van a `dades/` o a la car
 | On | Què |
 |---|---|
 | `%LOCALAPPDATA%\Programs\EspaiRebost` | El programa. Les actualitzacions el substitueixen sencer. |
-| `%LOCALAPPDATA%\EspaiRebost` | Les dades: `rebost.sqlite3`, `clau_xifratge.key`, `clau_secreta.txt`, `copies\`, `versio.txt`, `registre.txt` (el registre del programa). Ni les actualitzacions ni la desinstal·lació no les toquen. |
+| `%LOCALAPPDATA%\EspaiRebost` | Les dades: `rebost.sqlite3`, `clau_xifratge.key`, `clau_secreta.txt`, `copies\`, `versio.txt`, `registre.txt` (el registre del programa). Les actualitzacions no les toquen. En desinstal·lar es pregunta si s'han d'esborrar (per defecte, no; cal confirmar-ho dues vegades). |
 
 `EspaiRebost-ordres.exe` (a la carpeta del programa) executa qualsevol ordre de `manage.py`, i a més:
 `copia` (còpia de seguretat) i `contrasenya` (canviar la d'un usuari).

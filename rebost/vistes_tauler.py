@@ -31,7 +31,7 @@ from django.views.decorators.http import require_POST
 from . import __version__, actualitzacions, intercanvi, xifratge
 from . import permisos
 from .forms import CategoriaForm, UsuariForm, form_configuracio, seccions
-from .models import (Activitat, Categoria, Configuracio, Habitatge, Lliurament, MovimentEstoc,
+from .models import (Activitat, Categoria, Cita, Configuracio, Habitatge, Lliurament, MovimentEstoc,
                      Producte, TramPunts)
 
 P_CONFIG = "rebost.change_configuracio"
@@ -126,6 +126,29 @@ def _usuaris_amb_contrasenya_de_prova():
     return resultat
 
 
+def avisos_administracio(u, copies=None):
+    """Avisos per a qui administra: còpies de seguretat, versió nova i usuaris de prova.
+    [(to, text, nom d'url, botó)]. També surten a la pantalla d'inici."""
+    if not u.has_perm(P_ADMIN):
+        return []
+    copies = _copies() if copies is None else copies
+    avisos = []
+    if not copies:
+        avisos.append(("perill", "Encara no s'ha fet cap còpia de seguretat.", "tauler_copies", "Fer-ne una"))
+    elif timezone.now() - copies[0]["data"] > datetime.timedelta(days=7):
+        dies = (timezone.now() - copies[0]["data"]).days
+        avisos.append(("avis", f"La darrera còpia de seguretat és de fa {dies} dies.", "tauler_copies", "Fer-ne una"))
+    prova = _usuaris_amb_contrasenya_de_prova()
+    nova = actualitzacions.versio_nova_disponible()
+    if nova:
+        avisos.append(("avis", f"Hi ha una versió nova del programa: la {nova} (ara teniu la {__version__}).",
+                       "tauler_actualitzacions", "Veure-la"))
+    if prova:
+        avisos.append(("perill", f"Els usuaris de prova ({', '.join(prova)}) encara tenen la contrasenya del README. "
+                                 "Canvieu-la o desactiveu-los.", "tauler_usuaris", "Usuaris"))
+    return avisos
+
+
 @pagina_tauler("tauler")
 def tauler(request):
     u = request.user
@@ -142,22 +165,8 @@ def tauler(request):
     revisions = habitatges.filter(data_revisio__isnull=False,
                                   data_revisio__lte=avui + datetime.timedelta(days=config.dies_avis_revisio)).count()
 
-    avisos = []
     copies = _copies()
-    if u.has_perm(P_ADMIN):
-        if not copies:
-            avisos.append(("perill", "Encara no s'ha fet cap còpia de seguretat.", "tauler_copies", "Fer-ne una"))
-        elif timezone.now() - copies[0]["data"] > datetime.timedelta(days=7):
-            dies = (timezone.now() - copies[0]["data"]).days
-            avisos.append(("avis", f"La darrera còpia de seguretat és de fa {dies} dies.", "tauler_copies", "Fer-ne una"))
-        prova = _usuaris_amb_contrasenya_de_prova()
-        nova = actualitzacions.versio_nova_disponible()
-        if nova:
-            avisos.append(("avis", f"Hi ha una versió nova del programa: la {nova} (ara teniu la {__version__}).",
-                           "tauler_actualitzacions", "Veure-la"))
-        if prova:
-            avisos.append(("perill", f"Els usuaris de prova ({', '.join(prova)}) encara tenen la contrasenya del README. "
-                                     "Canvieu-la o desactiveu-los.", "tauler_usuaris", "Usuaris"))
+    avisos = avisos_administracio(u, copies)
     try:
         xifratge.empremta_clau()
     except xifratge.ErrorClau as e:
@@ -631,7 +640,8 @@ def tauler_intercanvi(request):
             for tros in fitxer.chunks():
                 desti.write(tros)
         request.session["importacio"] = {"id": ident, "nom": Path(fitxer.name).name[:120],
-                                         "estoc": bool(request.POST.get("estoc"))}
+                                         "estoc": bool(request.POST.get("estoc")),
+                                         "usuaris": bool(request.POST.get("usuaris"))}
         return redirect("tauler_intercanvi")
 
     info = request.session.get("importacio")
@@ -649,7 +659,8 @@ def tauler_intercanvi(request):
         if not info or request.POST.get("id") != info["id"]:
             messages.error(request, "Aquesta importació ja no hi és. Torneu a pujar el fitxer.")
             return redirect("tauler_intercanvi")
-        pla = intercanvi.analitza(cami, amb_estoc=info["estoc"])
+        pla = intercanvi.analitza(cami, amb_estoc=info["estoc"], amb_usuaris=info.get("usuaris", False),
+                                  usuari=request.user)
         if pla.errors:
             messages.error(request, "El fitxer té errors: no s'ha importat res.")
             return redirect("tauler_intercanvi")
@@ -664,7 +675,10 @@ def tauler_intercanvi(request):
         return redirect("tauler_intercanvi")
 
     context = {"comptes": {"families": Habitatge.objects.count(), "categories": Categoria.objects.count(),
-                           "productes": Producte.objects.count()}}
+                           "productes": Producte.objects.count(), "usuaris": User.objects.count(),
+                           "cites": Cita.objects.count(), "lliuraments": Lliurament.objects.count(),
+                           "moviments": MovimentEstoc.objects.count()}}
     if info:
-        context.update(importacio=info, pla=intercanvi.analitza(cami, amb_estoc=info["estoc"]))
+        context.update(importacio=info, pla=intercanvi.analitza(
+            cami, amb_estoc=info["estoc"], amb_usuaris=info.get("usuaris", False), usuari=request.user))
     return render_tauler(request, "rebost/tauler/intercanvi.html", "tauler_intercanvi", context)

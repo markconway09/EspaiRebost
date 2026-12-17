@@ -272,6 +272,7 @@ def estoc(request):
     comptes = defaultdict(int)
     for f in files:
         comptes[f["estat"]] += 1
+        comptes["recomptar"] += f["p"].recomptar
     return render(request, "rebost/estoc.html", {
         "files": files, "categories": Categoria.objects.all(), "comptes": comptes,
         "origens": opcions_origen(), "total": len(files),
@@ -298,6 +299,7 @@ def moviment_rapid(request):
             messages.error(request, "L'estoc comptat no pot ser negatiu.")
             return redirect(tornar)
         dif = quantitat - p.estoc
+        p.marcar_recomptat()
         if dif:
             MovimentEstoc.registrar(p, MovimentEstoc.AJUST, dif, usuari=request.user,
                                     nota=nota or "Recompte d'inventari")

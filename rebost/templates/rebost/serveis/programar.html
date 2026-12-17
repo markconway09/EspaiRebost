@@ -4,7 +4,8 @@
 <h1>Programar el mes</h1>
 <p class="sec" style="margin-top:0">Posa d'un cop una cita a cada família activa que encara no en té cap aquest mes.
   Si el mes anterior ja tenia cita, es manté el mateix patró (p. ex. el 2n dimarts a les 10:15); si no, es reparteixen
-  entre els dies d'atenció amb menys famílies i a l'hora amb menys famílies. Abans de confirmar, podeu desmarcar les que no vulgueu.</p>
+  entre els dies d'atenció amb menys famílies, amb <b>{{ config.families_per_hora }} famíli{{ config.families_per_hora|pluralize:"a,es" }} a cada hora</b>{% if perms.rebost.gestionar_horaris %}
+  (es canvia als <a href="{% url 'serveis_horaris' %}">horaris</a>){% endif %}. Abans de confirmar, podeu desmarcar les que no vulgueu.</p>
 
 <nav class="segmentat" aria-label="Mes" style="margin-bottom:1rem">
   {% for a, m, t in seguents %}<a href="?any={{ a }}&mes={{ m }}" class="{% if a == any and m == mes %}actiu{% endif %}">{{ t }}</a>{% endfor %}

@@ -13,6 +13,7 @@
   <button class="pestanya" role="tab" data-estat="" aria-selected="true"><span class="sec">Tots els productes</span><b>{{ total }}</b></button>
   <button class="pestanya" role="tab" data-estat="esgotat" aria-selected="false"><span class="estat esgotat">✕ Esgotats</span><b>{{ comptes.esgotat|default:0 }}</b></button>
   <button class="pestanya" role="tab" data-estat="baix" aria-selected="false"><span class="estat baix">▼ Sota el mínim</span><b>{{ comptes.baix|default:0 }}</b></button>
+  {% if comptes.recomptar %}<button class="pestanya" role="tab" data-estat="recomptar" aria-selected="false"><span class="estat avis">⟳ Cal recomptar</span><b>{{ comptes.recomptar }}</b></button>{% endif %}
   <button class="pestanya" role="tab" data-estat="ok" aria-selected="false"><span class="estat ok">✓ Correctes</span><b>{{ comptes.ok|default:0 }}</b></button>
 </div>
 
@@ -31,15 +32,16 @@
     <th class="num" title="Unitats lliurades els últims 30 dies">Sortides 30 d.</th><th class="num" title="Dies que durarà l'estoc al ritme actual">Durarà</th><th></th></tr></thead>
   <tbody>
   {% for f in files %}{% with p=f.p %}
-  <tr class="fila-prod" data-cat="{{ p.categoria.codi }}" data-estat="{{ f.estat }}"
+  <tr class="fila-prod" data-cat="{{ p.categoria.codi }}" data-estat="{{ f.estat }}"{% if p.recomptar %} data-recomptar="1"{% endif %}
       data-text="{{ p.codi|lower }} {{ p.nom|lower }} {{ p.unitat|lower }}"
       data-id="{{ p.pk }}" data-codi="{{ p.codi }}" data-nom="{{ p.nom }} · {{ p.unitat }}" data-estoc="{{ p.estoc }}">
     <td class="ample"><a class="enllac principal" href="{% url 'producte_detall' p.pk %}">{{ p.nom }}</a><div class="sec">{{ p.unitat }} · {{ p.codi }} · {{ p.punts|punts }} punts</div></td>
     <td class="ample">
       <div class="nivell {{ f.estat }}"><i style="width:{{ f.percent }}%"></i>{% if f.percent_minim is not None %}<span class="minim" style="left:{{ f.percent_minim }}%" title="Mínim: {{ p.estoc_minim }}"></span>{% endif %}</div>
-      <div class="nivell-text"><span><b style="color:var(--tinta)">{{ p.estoc }}</b> unitats</span>{% if p.estoc_minim %}<span>mín. {{ p.estoc_minim }}</span>{% endif %}</div>
+      <div class="nivell-text"><span><b style="color:{% if p.estoc < 0 %}var(--vermell){% else %}var(--tinta){% endif %}">{{ p.estoc }}</b> unitats</span>{% if p.estoc_minim %}<span>mín. {{ p.estoc_minim }}</span>{% endif %}</div>
     </td>
-    <td>{% if f.estat == "esgotat" %}<span class="estat esgotat">✕ Esgotat</span>{% elif f.estat == "baix" %}<span class="estat baix">▼ Baix</span>{% else %}<span class="estat ok">✓ Correcte</span>{% endif %}</td>
+    <td>{% if f.estat == "esgotat" %}<span class="estat esgotat">✕ Esgotat</span>{% elif f.estat == "baix" %}<span class="estat baix">▼ Baix</span>{% else %}<span class="estat ok">✓ Correcte</span>{% endif %}
+      {% if p.recomptar %}<span class="estat avis" title="L'estoc ha quedat en negatiu: compteu quantes unitats hi ha realment">⟳ Cal recomptar</span>{% endif %}</td>
     <td class="num amaga-mobil">{{ f.sortit }}</td>
     <td class="num" data-label="Durarà" style="white-space:nowrap">{% if f.dies is not None %}{{ f.dies }} dies{% else %}<span class="sec">—</span>{% endif %}</td>
     <td class="accions">
@@ -97,7 +99,7 @@
   function filtra() {
     let n = 0;
     files.forEach(f => {
-      const ok = (!estat || f.dataset.estat === estat) && (!cat || f.dataset.cat === cat) &&
+      const ok = (!estat || f.dataset.estat === estat || (estat === "recomptar" && f.dataset.recomptar)) && (!cat || f.dataset.cat === cat) &&
                  (!text || norm(f.dataset.text).includes(text));
       f.hidden = !ok;
       if (ok) n++;
@@ -115,7 +117,9 @@
     if (nou) nou.href = "{% url 'producte_nou' %}" + (cat ? "?categoria=" + cat : "");
   }));
   document.getElementById("filtre-text").addEventListener("input", e => { text = norm(e.target.value.trim()); filtra(); });
-  filtra();
+  // Des d'Inici: «#recomptar» obre directament la pestanya dels que cal recomptar
+  const pestanyaHash = location.hash && document.querySelector(`.pestanya[data-estat="${location.hash.slice(1)}"]`);
+  if (pestanyaHash) pestanyaHash.click(); else filtra();
 
   const d = document.getElementById("dialeg");
   if (!d) return;

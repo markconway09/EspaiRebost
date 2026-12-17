@@ -472,6 +472,7 @@ def serveis_horaris(request):
         "dies": ", ".join(c.NOMS_DIES[d - 1].lower() for d in config.llista_dies_atencio()),
         "dies_mes": dies_mes, "actives": actives,
         "per_dia": -(-actives // dies_mes) if dies_mes else 0,
+        "config": config, "capacitat_dia": len(exemple) * max(1, config.families_per_hora),
     })
 
 

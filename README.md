@@ -16,14 +16,17 @@ i el fan servir des del navegador: no cal instal·lar-hi res.
 En marcar cada producte, el programa:
 
 - **descompta els punts** de la família,
-- **comprova l'estoc** (i el descompta en acabar el lliurament),
+- **descompta l'estoc** en acabar el lliurament. Si el programa diu que no en queda però n'hi ha al prestatge, es pot
+  afegir igualment: l'estoc queda en negatiu i el producte es marca per recomptar,
 - **avisa** si se supera el màxim d'unitats per família, o si el producte no és apte (halal, gluten, lactosa, al·lèrgies).
 
 Cada persona només veu el que li permet el seu rol.
 
 ## Pantalles
 
-- **Tenda**: obrir l'expedient (amb el número o cercant el nom) i fer el lliurament.
+- **Inici**: el que cadascú necessita a mà segons el seu rol: obrir l'expedient d'una família i fer el lliurament,
+  les famílies citades avui, les cistelles en curs, les revisions pendents, l'estoc que s'acaba o cal recomptar, avisos
+  i dreceres.
 - **Calendari**: les famílies citades cada dia, amb «Atendre» i «No s'ha presentat».
 - **Serveis Socials**: expedients, revisions pendents, calendari de cites, horaris d'atenció, programar les cites del mes
   i exportar la llista de famílies a Excel.
@@ -32,9 +35,10 @@ Cada persona només veu el que li permet el seu rol.
 - **Informes**: què surt més, què s'esgota, què no surt i què cal comprar. Es poden descarregar per a l'Ajuntament.
 - **Etiquetes**: etiquetes de prestatgeria (24 per full A4) amb el nom, els punts i el codi de cada producte.
 - **Tauler d'administració**: configuració, usuaris i permisos, còpies de seguretat, registre d'activitat i actualitzacions.
-- **Importar i exportar**: les famílies, les categories i els productes (amb l'estoc) en un sol fitxer d'Excel, per
-  passar-los a un altre ordinador o carregar-los en una instal·lació nova. Abans d'importar es mostra què canviarà.
-  També s'hi pot importar el registre de Serveis Socials.
+- **Importar i exportar**: totes les dades en un sol fitxer d'Excel (famílies, catàleg i estoc, trams, configuració,
+  usuaris, cites, lliuraments, moviments i activitat), per fer-ne una còpia, passar-les a un altre ordinador o
+  carregar-les en una instal·lació nova. Abans d'importar es mostra què canviarà. També s'hi pot importar el registre
+  de Serveis Socials.
 
 Una instal·lació nova comença buida: no porta cap família ni cap producte.
 

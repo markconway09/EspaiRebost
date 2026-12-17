@@ -144,7 +144,8 @@ def proposta_mes(any_, mes, config, habitatges=None):
     """Proposa una cita per a cada família activa que encara no en té cap aquest mes.
 
     - Si el mes anterior tenia cita, es manté el mateix patró (p. ex. el 2n dimarts a les 10:15).
-    - Si no, es reparteixen entre els dies d'atenció amb menys famílies, a l'hora amb menys famílies.
+    - Si no, es reparteixen entre els dies d'atenció amb menys famílies. Dins del dia s'omplen les hores
+      per ordre amb `families_per_hora` famílies cadascuna (si totes són plenes, a la que en té menys).
     No hi ha límit de famílies per hora: només es reparteixen perquè no vinguin totes alhora.
     Retorna [(habitatge, datetime naïf local o None, motiu)].
     """
@@ -166,9 +167,16 @@ def proposta_mes(any_, mes, config, habitatges=None):
     dies = [d for d in dies if d >= avui and franges(config, d)]
     per_dia = Counter({d: sum(v for k, v in ocup.items() if k.date() == d) for d in dies})
 
+    per_hora = max(1, config.families_per_hora or 1)
+
     def hora_mes_buida(dia):
         hores = franges(config, dia)
-        return min(hores, key=lambda h: (ocup[datetime.datetime.combine(dia, h)], h)) if hores else None
+        if not hores:
+            return None
+        lliures = [h for h in hores if ocup[datetime.datetime.combine(dia, h)] < per_hora]
+        if lliures:
+            return lliures[0]
+        return min(hores, key=lambda h: (ocup[datetime.datetime.combine(dia, h)], h))
 
     sortida = []
     for h in habitatges:

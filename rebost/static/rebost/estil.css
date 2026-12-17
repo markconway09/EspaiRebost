@@ -131,6 +131,39 @@ input[type=text], input[type=number], input[type=search], input[type=password], 
   background: var(--paper); width: 100%; color: var(--tinta);
 }
 input:focus, select:focus { outline: 3px solid #9cc7a9; border-color: var(--verd); }
+.camp-contrasenya { position: relative; display: block; }
+.camp-contrasenya input { padding-right: 3.2rem; }
+.veure-contrasenya {
+  position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); width: 42px; height: 42px;
+  display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--suau); cursor: pointer;
+}
+.veure-contrasenya .icona { width: 22px; height: 22px; }
+.veure-contrasenya:hover, .veure-contrasenya[aria-pressed=true] { background: var(--gris-clar); color: var(--tinta); }
+
+/* Números: sense les fletxetes del navegador; a fora hi ha els botons − i + (base.html) */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.camp-numero { display: flex; align-items: stretch; width: 100%; }
+.camp-numero input[type=number] { flex: 1 1 auto; min-width: 3.5rem; border-radius: 0; text-align: center; }
+.camp-numero .pas {
+  flex: 0 0 auto; width: 48px; min-height: 48px; font: inherit; font-size: 1.35rem; font-weight: 700; line-height: 1;
+  color: var(--verd); background: var(--paper); border: 1px solid var(--linia); cursor: pointer; touch-action: manipulation;
+}
+.camp-numero .pas:first-child { border-radius: 10px 0 0 10px; border-right: 0; }
+.camp-numero .pas:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
+.camp-numero .pas:hover:not(:disabled) { background: var(--verd-clar); }
+.camp-numero .pas:disabled { color: var(--suau); opacity: .45; cursor: not-allowed; }
+.camp-numero:focus-within .pas { border-color: var(--verd); }
+
+/* Barres de desplaçament: primes i del color del tema */
+:root { --barra-desp: #c4bfb3; --barra-desp-hover: #9d978a; }
+html { scrollbar-color: var(--barra-desp) transparent; }
+* { scrollbar-width: thin; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--barra-desp); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--barra-desp-hover); }
+::-webkit-scrollbar-corner { background: transparent; }
 label { display: block; font-weight: 600; margin: .6rem 0 .25rem; }
 .fila { display: flex; gap: .6rem; align-items: end; flex-wrap: wrap; }
 .fila > * { flex: 1 1 160px; }
@@ -463,6 +496,7 @@ dialog .total { display: flex; justify-content: space-between; font-weight: 700;
 .estat.perill, .estat.esgotat, .estat.anullat { background: var(--vermell-clar); color: var(--vermell); }
 .estat.neutre, .estat.obert { background: var(--gris-clar); color: var(--text-2); }
 .estat.info { background: var(--blau-clar); color: var(--blau); }
+.estat[hidden] { display: none; }
 
 /* Barra de nivell (estoc, punts) */
 .nivell { position: relative; height: 10px; background: #ecebe6; border-radius: 99px; min-width: 90px; }
@@ -763,6 +797,18 @@ a.enllac-xifra:hover { border-color: var(--verd); }
 .llista-avisos li { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; border-top: 1px solid var(--reixa); }
 .llista-avisos li:first-child { border-top: 0; padding-top: 0; }
 .llista-avisos .text-avis { flex: 1; }
+a.text-avis { color: var(--tinta); text-decoration: none; }
+a.text-avis:hover { text-decoration: underline; }
+
+/* Inici */
+.cap-inici { display: flex; align-items: baseline; gap: .2rem 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.cap-inici h1 { margin: 0; }
+.cap-inici p { margin: 0; }
+.avisos-inici { margin-bottom: 1rem; }
+.taulells-inici { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; margin-top: 1rem; }
+.taulells-inici > .caixa { min-width: 0; }
+.num-inici { font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: right; }
+@media (max-width: 640px) { .taulells-inici { grid-template-columns: minmax(0, 1fr); } }
 .llista-activitat li { display: grid; grid-template-columns: 6.6rem auto minmax(0, 1fr); gap: .3rem .6rem; align-items: baseline; padding: .45rem 0; border-top: 1px solid var(--reixa); }
 .llista-activitat li:first-child { border-top: 0; }
 .llista-activitat li.buit { display: block; }
@@ -1027,6 +1073,7 @@ html[data-tema=fosc] {
   --destaca: #2c4a37;
   --dia-tancat: #171c19;
 }
+html[data-tema=fosc] { --barra-desp: #3f4a43; --barra-desp-hover: #5b685f; }
 html[data-tema=fosc] dialog { background: var(--paper); color: var(--tinta); }
 html[data-tema=fosc] input:focus, html[data-tema=fosc] select:focus { outline-color: #3f6e50; }
 html[data-tema=fosc] .prod.a-cistella { border-color: #3f6e50; background: var(--verd-clar); }

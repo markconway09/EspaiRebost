@@ -84,17 +84,13 @@ def cerca_producte(codi):
 # ---------------------------------------------------------------------------
 
 def pantalla_inicial(user):
-    """On ha d'anar cada persona en entrar, segons els seus permisos (tenda, Serveis Socials…)."""
+    """None si la persona té accés a alguna pantalla (va a Inici); si no, "sense_permisos"."""
     from .vistes_tauler import pot_entrar_tauler
-    if user.has_perm(PERMIS_TENDA):
+    perms = (PERMIS_TENDA, "rebost.view_habitatge", "rebost.view_cita", "rebost.view_producte",
+             "rebost.view_lliurament", "rebost.view_movimentestoc", "rebost.add_movimentestoc",
+             "rebost.imprimir_etiquetes")
+    if any(user.has_perm(p) for p in perms) or pot_entrar_tauler(user):
         return None
-    for perm, url in (("rebost.view_habitatge", "serveis"), ("rebost.view_cita", "calendari"),
-                      ("rebost.view_producte", "estoc"), ("rebost.view_lliurament", "lliuraments"),
-                      ("rebost.view_movimentestoc", "informes")):
-        if user.has_perm(perm):
-            return url
-    if pot_entrar_tauler(user):
-        return "tauler"
     return "sense_permisos"
 
 
@@ -121,42 +117,138 @@ def canviar_tema(request):
 
 @login_required
 def sense_permisos(request):
-    if pantalla_inicial(request.user) not in (None, "sense_permisos"):
+    if pantalla_inicial(request.user) is None:
         return redirect("inici")
     return render(request, "rebost/sense_permisos.html")
 
 
+def _salutacio():
+    hora = timezone.localtime().hour
+    return "Bon dia" if 6 <= hora < 14 else "Bona tarda" if hora < 21 else "Bona nit"
+
+
 @login_required
 def inici(request):
-    desti = pantalla_inicial(request.user)
+    """Pantalla d'inici: el que cadascú necessita tenir a mà, segons els seus permisos.
+
+    Tenda (obrir l'expedient d'una família, cistelles en curs), cites d'avui, famílies i revisions,
+    estoc que s'acaba o cal recomptar, xifres del mes, avisos d'administració i dreceres.
+    """
+    from . import cites as c
+    from .vistes_tauler import avisos_administracio, pot_entrar_tauler
+
+    u = request.user
+    desti = pantalla_inicial(u)
     if desti:
         return redirect(desti)
+    pot = {clau: u.has_perm(perm) for clau, perm in {
+        "tenda": PERMIS_TENDA, "families": "rebost.view_habitatge", "cites": "rebost.view_cita",
+        "posar_cites": "rebost.add_cita", "estoc": "rebost.view_producte", "entrades": PERMIS_ESTOC,
+        "lliuraments": "rebost.view_lliurament", "informes": PERMIS_INFORMES,
+    }.items()}
+
+    # Cercador de famílies (tenda)
     q = request.GET.get("q", "").strip()
     resultats = None
     en_directe = request.headers.get("X-Requested-With") == "cerca-viva"
-    if q:
+    if q and pot["tenda"]:
         exacte = Habitatge.objects.filter(codi__iexact=q).first()
         # En prémer Retorn amb un codi exacte, s'obre directament.
         # Mentre s'escriu (cerca en directe) només es mostren els resultats.
-        if exacte and not en_directe and request.user.has_perm(PERMIS_TENDA):
+        if exacte and not en_directe:
             return redirect("botiga", habitatge_id=exacte.pk)
         resultats = Habitatge.objects.filter(pk__in=habitatges_que_coincideixen(q)) \
             .order_by("-actiu", "codi")[:30]
-    en_curs = (Lliurament.objects.filter(estat=Lliurament.OBERT).select_related("habitatge", "voluntari")
-               .annotate(unitats=Sum("linies__quantitat"),
-                         punts=Sum(F("linies__quantitat") * F("linies__punts_unitat")))
-               .filter(unitats__gt=0)  # les cistelles buides no cal mostrar-les
-               .order_by("data_inici"))
+    if en_directe:
+        return render(request, "rebost/inici.html", {"q": q, "resultats": resultats, "pot": pot})
+
+    config = Configuracio.actual()
     avui = timezone.localdate()
-    fets_avui = Lliurament.objects.filter(estat=Lliurament.FINALITZAT,
-                                          data_finalitzacio__date=avui).count()
-    cites_avui = None
-    if request.user.has_perm("rebost.view_cita"):
-        cites_avui = (Cita.objects.filter(data_hora__date=avui).exclude(estat=Cita.ANULLADA)
-                      .select_related("habitatge"))
-    return render(request, "rebost/inici.html", {
-        "q": q, "resultats": resultats, "en_curs": en_curs, "fets_avui": fets_avui, "cites_avui": cites_avui,
-    })
+    inici_mes = avui.replace(day=1)
+    xifres, avisos = [], []
+    ctx = {"q": q, "resultats": resultats, "pot": pot, "avui": avui, "salutacio": _salutacio(),
+           "pot_tauler": pot_entrar_tauler(u)}
+
+    if pot["tenda"] or pot["lliuraments"]:
+        oberts = (Lliurament.objects.filter(estat=Lliurament.OBERT).select_related("habitatge", "voluntari")
+                  .annotate(unitats=Sum("linies__quantitat"),
+                            punts=Sum(F("linies__quantitat") * F("linies__punts_unitat")))
+                  .filter(unitats__gt=0)  # les cistelles buides no cal mostrar-les
+                  .order_by("data_inici"))
+        ctx["en_curs"] = oberts if pot["tenda"] else None
+        fets_avui = Lliurament.objects.filter(estat=Lliurament.FINALITZAT, data_finalitzacio__date=avui)
+        ctx["fets_avui"] = fets_avui.count()
+        n_fam = fets_avui.values("habitatge").distinct().count()
+        xifres.append(("Lliuraments avui", ctx["fets_avui"],
+                       f"{n_fam} famíli{'a' if n_fam == 1 else 'es'}" if ctx["fets_avui"] else "",
+                       reverse("lliuraments") if pot["lliuraments"] else None))
+        vells = sum(1 for l in oberts if timezone.localdate(l.data_inici) < avui)
+        if vells:
+            avisos.append(("avis", "Hi ha 1 cistella oberta d'un dia anterior." if vells == 1
+                           else f"Hi ha {vells} cistelles obertes de dies anteriors.",
+                           reverse("lliuraments") if pot["lliuraments"] else "#cistelles", "Veure-les"))
+
+    if pot["cites"]:
+        cites_avui = list(Cita.objects.filter(data_hora__date=avui).exclude(estat=Cita.ANULLADA)
+                          .select_related("habitatge").order_by("data_hora"))
+        ctx["cites_avui"] = cites_avui
+        ctx["url_calendari"] = reverse("serveis_calendari" if pot["families"] and not pot["tenda"] else "calendari")
+        r = c.recompte(cites_avui)
+        xifres.append(("Famílies citades avui", r["total"],
+                       f"{r['ateses']} ateses · {r['programades']} pendents" if r["total"] else
+                       ("Avui no és dia d'atenció" if not c.es_dia_atencio(config, avui) else ""),
+                       ctx["url_calendari"]))
+
+    if pot["families"]:
+        actives = list(Habitatge.objects.filter(actiu=True))
+        limit = avui + datetime.timedelta(days=config.dies_avis_revisio)
+        revisions = sorted([h for h in actives if h.data_revisio and h.data_revisio <= limit],
+                           key=lambda h: h.data_revisio)
+        caducades = [h for h in revisions if h.data_revisio < avui]
+        ctx["revisions"] = revisions[:6]
+        ctx["n_revisions"] = len(revisions)
+        xifres.append(("Famílies actives", len(actives), f"{sum(h.persones_total for h in actives)} persones",
+                       reverse("habitatges")))
+        if caducades:
+            avisos.append(("perill", f"{len(caducades)} famíli{'a té' if len(caducades) == 1 else 'es tenen'} "
+                                     "la revisió de l'expedient caducada.", reverse("serveis_revisions"), "Revisions"))
+        if pot["cites"] and pot["posar_cites"]:
+            fi_mes = c.rang_mes(avui.year, avui.month)[1]
+            amb_cita = set(Cita.objects.filter(data_hora__date__gte=inici_mes, data_hora__date__lte=fi_mes)
+                           .exclude(estat=Cita.ANULLADA).values_list("habitatge_id", flat=True))
+            sense = sum(1 for h in actives if h.pk not in amb_cita)
+            if sense:
+                avisos.append(("info", f"{sense} famíli{'a activa no té' if sense == 1 else 'es actives no tenen'} "
+                                       f"cita {c.nom_mes(avui.year, avui.month)}.", reverse("serveis_programar"),
+                               "Programar el mes"))
+
+    if pot["estoc"]:
+        actius = Producte.objects.filter(actiu=True).select_related("categoria")
+        recomptar = list(actius.filter(recomptar=True).order_by("estoc", "codi"))
+        esgotats = actius.filter(estoc__lte=0).count()
+        baixos = actius.filter(estoc__gt=0, estoc__lte=F("estoc_minim")).count()
+        ctx["recomptar"] = recomptar[:8]
+        ctx["n_recomptar"] = len(recomptar)
+        ctx["sacaben"] = list(actius.filter(estoc__lte=F("estoc_minim"), recomptar=False)
+                              .order_by("estoc", "codi")[:8])
+        xifres.append(("Productes sota el mínim", esgotats + baixos, f"{esgotats} esgotats" if esgotats else "",
+                       reverse("estoc")))
+        if recomptar:
+            n = len(recomptar)
+            avisos.append(("avis", f"{n} producte{'s' if n > 1 else ''} amb l'estoc en negatiu: "
+                                   f"cal recomptar-{'los' if n > 1 else 'lo'}.", reverse("estoc") + "#recomptar", "Estoc"))
+
+    if pot["informes"]:
+        mes = LiniaLliurament.objects.filter(lliurament__estat=Lliurament.FINALITZAT,
+                                             lliurament__data_finalitzacio__date__gte=inici_mes)
+        n_mes = Lliurament.objects.filter(estat=Lliurament.FINALITZAT, data_finalitzacio__date__gte=inici_mes).count()
+        unitats = mes.aggregate(t=Sum("quantitat"))["t"] or 0
+        xifres.append(("Lliuraments aquest mes", n_mes, f"{unitats} unitat{'' if unitats == 1 else 's'}" if unitats else "",
+                       reverse("informes")))
+
+    avisos += [(to, text, reverse(url), boto) for to, text, url, boto in avisos_administracio(u)]
+    ctx.update({"xifres": xifres, "avisos": avisos})
+    return render(request, "rebost/inici.html", ctx)
 
 
 # ---------------------------------------------------------------------------

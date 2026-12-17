@@ -90,6 +90,10 @@ class Configuracio(models.Model):
         "hores cada … minuts", default=30,
         help_text="Les hores que es proposen en posar una cita (p. ex. cada 30 minuts: 16:00, 16:30…). "
                   "A cada hora s'hi poden posar tantes famílies com calgui.")
+    families_per_hora = models.PositiveSmallIntegerField(
+        "famílies per hora en programar el mes", default=1,
+        help_text="En «Programar el mes», quantes famílies es posen a cada hora abans de passar a la següent. "
+                  "No és cap límit: a mà s'hi poden posar totes les que calgui.")
 
     # Estoc
     origens = models.TextField(
@@ -478,6 +482,10 @@ class Producte(models.Model):
     estoc = models.IntegerField("estoc actual", default=0, editable=False)
     estoc_minim = models.PositiveIntegerField(
         "estoc mínim", default=0, help_text="Per sota d'aquesta quantitat surt a la llista de compra.")
+    recomptar = models.BooleanField(
+        "cal recomptar", default=False,
+        help_text="Es marca sol quan l'estoc queda en negatiu (s'ha lliurat més del que deia el programa). "
+                  "Es desmarca en fer-ne un recompte.")
 
     conte_gluten = models.BooleanField("conté gluten", default=False)
     conte_lactosa = models.BooleanField("conté lactosa", default=False)
@@ -502,6 +510,12 @@ class Producte(models.Model):
         if not self.codi_barres:
             self.codi_barres = None
         super().save(*args, **kwargs)
+
+    def marcar_recomptat(self):
+        """Després d'un recompte d'inventari l'estoc torna a ser fiable."""
+        if self.recomptar:
+            Producte.objects.filter(pk=self.pk).update(recomptar=False)
+            self.recomptar = False
 
     @property
     def codi_lectura(self):
@@ -563,12 +577,22 @@ class MovimentEstoc(models.Model):
 
     @classmethod
     def registrar(cls, producte, tipus, quantitat, usuari=None, **extra):
-        """Crea el moviment i actualitza l'estoc del producte de manera segura."""
+        """Crea el moviment i actualitza l'estoc del producte de manera segura.
+
+        Si l'estoc queda en negatiu (a la tenda s'ha lliurat més del que deia el programa), el producte
+        es marca perquè se'n faci un recompte.
+        """
         with transaction.atomic():
             mov = cls.objects.create(producte=producte, tipus=tipus, quantitat=quantitat,
                                      usuari=usuari, **extra)
             Producte.objects.filter(pk=producte.pk).update(estoc=F("estoc") + quantitat)
-        producte.refresh_from_db(fields=["estoc"])
+            producte.refresh_from_db(fields=["estoc", "recomptar"])
+            if producte.estoc < 0 and not producte.recomptar:
+                Producte.objects.filter(pk=producte.pk).update(recomptar=True)
+                producte.recomptar = True
+                Activitat.registra(usuari, Activitat.ESTOC,
+                                   f"L'estoc de {producte.codi} ha quedat a {producte.estoc}: cal recomptar-lo",
+                                   f"/estoc/producte/{producte.pk}/")
         return mov
 
 
@@ -666,15 +690,18 @@ class Lliurament(models.Model):
 
         # Avisos dietètics (si la configuració diu que s'han de bloquejar)
         if diferencia > 0 and quantitat_actual == 0 and config.bloquejar_no_aptes:
-            avisos = producte.avisos_per(hab)
-            if avisos:
-                raise ErrorLliurament(f"«{producte.nom}» no és apte per a aquest habitatge: {', '.join(avisos)}.")
+            no_apte = producte.avisos_per(hab)
+            if no_apte:
+                raise ErrorLliurament(f"«{producte.nom}» no és apte per a aquest habitatge: {', '.join(no_apte)}.")
 
-        # (b) Estoc disponible
-        if diferencia > 0 and quantitat_nova > producte.estoc:
-            raise ErrorLliurament(
-                f"Només queden {producte.estoc} unitats de «{producte.nom} – {producte.unitat}» a l'estoc."
-            )
+        # (b) Estoc: no impedeix afegir-ne. Les compres es fan en persona i, si el programa diu que no en
+        # queda però n'hi ha al prestatge, l'estoc del programa està malament: quedarà en negatiu i el
+        # producte es marcarà per recomptar.
+        if diferencia > 0 and quantitat_actual <= producte.estoc < quantitat_nova:
+            avisos.append(
+                f"Segons el programa ja no queden unitats de «{producte.nom} – {producte.unitat}» "
+                f"(estoc: {producte.estoc}). Es pot afegir igualment: l'estoc quedarà en negatiu i "
+                "el producte es marcarà per recomptar.")
 
         # (a) Punts
         if diferencia > 0:
@@ -713,14 +740,7 @@ class Lliurament(models.Model):
             linies = list(lliu.linies.select_related("producte"))
             if not linies:
                 raise ErrorLliurament("La cistella és buida.")
-            # Tornem a comprovar l'estoc per si una altra tauleta n'ha tret mentrestant.
-            for l in linies:
-                l.producte.refresh_from_db(fields=["estoc"])
-                if l.quantitat > l.producte.estoc:
-                    raise ErrorLliurament(
-                        f"Ara només queden {l.producte.estoc} unitats de «{l.producte.nom}». "
-                        "Corregiu la cistella."
-                    )
+            # L'estoc no s'hi torna a comprovar: si queda en negatiu, el producte es marca per recomptar.
             if lliu.habitatge is None:
                 raise ErrorLliurament("Aquest lliurament no té cap habitatge.")
             if lliu.punts_total > lliu.habitatge.punts_disponibles():

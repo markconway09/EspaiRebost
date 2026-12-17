@@ -5,15 +5,31 @@
   <h1>{{ config.nom_programa }}</h1>
   <p class="petit">{{ config.nom_entitat }} · accés per a persones autoritzades</p>
   {% if form.errors %}<ul class="missatges"><li class="error">Usuari o contrasenya incorrectes.</li></ul>{% endif %}
-  <form method="post">
+  <form method="post" id="form-entrar">
     {% csrf_token %}
     <label for="id_username">Usuari</label>
-    <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" required autofocus>
+    <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" required{% if not form.errors %} autofocus{% endif %}>
     <label for="id_password">Contrasenya</label>
-    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required{% if form.errors %} autofocus{% endif %}>
     <input type="hidden" name="next" value="{{ next }}">
     <p><button class="boto gran" type="submit">Entrar</button></p>
   </form>
   {% include "rebost/_tria_tema.html" with sufix="-entrar" %}
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Retorn: des de l'usuari passa a la contrasenya (si encara és buida); des de la contrasenya, entra.
+  (function () {
+    const form = document.getElementById("form-entrar");
+    const usuari = document.getElementById("id_username"), contrasenya = document.getElementById("id_password");
+    form.addEventListener("keydown", e => {
+      if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT") return;
+      e.preventDefault();
+      if (e.target === usuari && !contrasenya.value) { contrasenya.focus(); return; }
+      if (!usuari.value) { usuari.focus(); return; }
+      form.requestSubmit ? form.requestSubmit() : form.submit();
+    });
+  })();
+</script>
 {% endblock %}

@@ -81,12 +81,12 @@
     return envia({ producte: p.id, suma: n });
   }
 
-  // Unitats que encara es poden afegir d'un producte (estoc i punts; el màxim no bloqueja)
+  // Unitats que encara es poden afegir d'un producte segons els punts. Ni l'estoc ni el màxim no
+  // bloquegen: si el programa diu que no en queda però n'hi ha al prestatge, l'estoc quedarà en negatiu
+  // i el producte es marcarà per recomptar.
   function espaiDe(p) {
-    const q = aCistella(p.id);
-    const limits = [p.estoc - q];
-    if (p.punts > 0) limits.push(Math.floor(cistella.punts_restants / p.punts + 1e-9));
-    return Math.max(0, Math.min(...limits));
+    if (!(p.punts > 0)) return Infinity;
+    return Math.max(0, Math.floor(cistella.punts_restants / p.punts + 1e-9));
   }
 
   // Unitats per sobre del màxim per habitatge (0 si no el supera o no en té)
@@ -163,15 +163,16 @@
     // Una sola frase clara de l'estat, en lloc de dades tècniques
     let estat, to;
     const restenMax = p.maxim !== null ? p.maxim - p.agafades - q : null;
-    if (p.estoc - q <= 0 && q === 0) { estat = "No en queda"; to = "perill"; }
-    else if (espai === 0 && p.estoc - q <= 0) { estat = "No en queden més"; to = "perill"; }
-    else if (espai === 0) { estat = "No té prou punts"; to = "perill"; }
+    if (espai === 0) { estat = "No té prou punts"; to = "perill"; }
     else if (p.maxim === 0) { estat = "No correspon a aquest habitatge"; to = "avis"; }
     else if (restenMax !== null && restenMax < 0) { estat = `Supera el màxim (${p.maxim})`; to = "avis"; }
     else if (restenMax === 0) { estat = `Ja té el màxim (${p.maxim})`; to = "avis"; }
     else if (restenMax !== null) { estat = `Màxim recomanat: ${Math.min(espai, restenMax)} més`; to = "ok"; }
     else { estat = "Sense límit"; to = "ok"; }
-    const pocEstoc = p.estoc > 0 && p.estoc <= POC_ESTOC ? `Només en queden ${p.estoc}` : "";
+    const queden = p.estoc - q;
+    const avisEstoc = queden < 0 ? `Estoc en negatiu (${queden}): es marcarà per recomptar`
+      : queden === 0 ? (q === 0 ? "El programa diu que no en queda" : "Segons el programa, no en queden més")
+      : queden <= POC_ESTOC ? `Només en queden ${queden}` : "";
 
     fila.innerHTML = `
       <div class="info-prod">
@@ -195,7 +196,7 @@
     };
     afegeixSpan("punts-prod", `${fp(p.punts)} punts`);
     afegeixSpan(`estat-prod ${to}`, estat);
-    if (pocEstoc && to === "ok") afegeixSpan("estat-prod avis", pocEstoc);
+    if (avisEstoc) afegeixSpan("estat-prod avis", avisEstoc);
     if (p.habitual > 0 && mode !== "habituals") afegeixSpan("estat neutre", "★ habitual");
     afegeixSpan("codi-prod", p.codi);
     const av = fila.querySelector(".avisos");

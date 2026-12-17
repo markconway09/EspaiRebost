@@ -36,6 +36,8 @@
       <dt>Dies d'atenció aquest mes</dt><dd>{{ dies_mes }}</dd>
       <dt>Famílies actives</dt><dd>{{ actives }}</dd>
       {% if dies_mes %}<dt>Repartides, unes</dt><dd>{{ per_dia }} famílies per dia</dd>{% endif %}
+      <dt>En programar el mes</dt><dd>{{ config.families_per_hora }} famíli{{ config.families_per_hora|pluralize:"a,es" }} a cada hora
+        ({{ capacitat_dia }} per dia{% if capacitat_dia < per_dia %}; com que n'hi ha més, les hores tindran més famílies{% endif %})</dd>
     </dl>
     <p class="petit" style="margin-bottom:0">No hi ha límit de famílies per hora ni per dia.</p>
     {% else %}

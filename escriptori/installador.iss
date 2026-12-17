@@ -4,7 +4,7 @@
 ; - S'instal·la per a l'usuari (no demana permisos d'administrador): així el mateix programa es pot
 ;   actualitzar sol des del tauler, sense que ningú hagi d'acceptar cap avís de Windows al servidor.
 ; - El programa va a %LOCALAPPDATA%\Programs\EspaiRebost. Les DADES són a %LOCALAPPDATA%\EspaiRebost
-;   i l'instal·lador no les toca mai (ni en desinstal·lar).
+;   i l'instal·lador no les toca mai. En desinstal·lar es pregunta si s'han d'esborrar (per defecte, no).
 ; - El mateix fitxer serveix per instal·lar la primera vegada i per actualitzar (també en silenci:
 ;   /VERYSILENT, que és com el llança el tauler).
 
@@ -76,6 +76,10 @@ Type: filesandordirs; Name: "{app}\_internal"
 [Code]
 const
   Mutex = 'EspaiRebostEnMarxa';
+  CarpetaDades = '{localappdata}\EspaiRebost';
+
+var
+  EsborrarDades: Boolean;
   ClauDesinstal = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ADC2F3-48FB-42F4-8D42-5D492C1C505A}_is1';
 
 function TrosVersio(var S: String): Integer;
@@ -152,4 +156,38 @@ begin
     Sleep(500);
   end;
   Sleep(1000);
+end;
+
+{ Desinstal·lar: per defecte les dades es conserven. Només s'esborren si es diu que sí dues vegades
+  (la resposta per defecte és «No»). En silenci no s'esborren mai. }
+function InitializeUninstall(): Boolean;
+var
+  Carpeta: String;
+begin
+  Result := True;
+  EsborrarDades := False;
+  if UninstallSilent() then exit;
+  Carpeta := ExpandConstant(CarpetaDades);
+  if not DirExists(Carpeta) then exit;
+  if MsgBox('Voleu esborrar també les DADES de l''Espai Rebost?' + #13#10#13#10 +
+            'Si responeu «No» (recomanat), les famílies, els lliuraments, l''estoc, els usuaris i les còpies ' +
+            'de seguretat es queden a l''ordinador, a ' + Carpeta + '. Si torneu a instal·lar el programa, hi tornaran a ser.' + #13#10#13#10 +
+            'ABANS D''ESBORRAR-LES, FEU UNA CÒPIA DE SEGURETAT i guardeu-la fora d''aquest ordinador (per exemple, ' +
+            'en un llapis USB): Tauler › Importar i exportar › Còpia completa, o copieu la carpeta de dades sencera. ' +
+            'Les còpies de seguretat de la carpeta «copies» també s''esborrarien.',
+            mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    EsborrarDades := MsgBox('Segur que voleu esborrar TOTES les dades i les còpies de seguretat?' + #13#10#13#10 +
+                            'Això no es podrà desfer. Si no teniu cap còpia fora d''aquest ordinador, responeu «No».',
+                            mbError, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Carpeta: String;
+begin
+  if (CurUninstallStep <> usPostUninstall) or not EsborrarDades then exit;
+  Carpeta := ExpandConstant(CarpetaDades);
+  if DirExists(Carpeta) and not DelTree(Carpeta, True, True, True) then
+    MsgBox('No s''han pogut esborrar totes les dades. Podeu esborrar a mà la carpeta ' + Carpeta + '.',
+           mbInformation, MB_OK);
 end;

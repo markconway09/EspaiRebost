@@ -7,6 +7,11 @@
   {% if perms.rebost.change_producte %}<a class="boto secundari" href="{% url 'producte_editar' p.pk %}">Editar producte</a>{% endif %}
 </div>
 
+{% if p.recomptar %}
+<ul class="missatges"><li class="warning"><span class="icona-msg" aria-hidden="true">!</span><span><b>Cal recomptar aquest producte.</b>
+  L'estoc ha quedat en negatiu: a la tenda se n'han lliurat més unitats de les que deia el programa.
+  Compteu quantes n'hi ha realment i feu-ne un recompte{% if perms.rebost.add_movimentestoc %} (aquí sota, «Recompte»){% endif %}.</span></li></ul>
+{% endif %}
 <div class="xifres">
   <div class="xifra"><div class="nom">Estoc actual</div><div class="valor">{{ p.estoc }}</div>
     <div class="sub">{% if estat == "esgotat" %}<span class="estat esgotat">✕ Esgotat</span>{% elif estat == "baix" %}<span class="estat baix">▼ Sota el mínim ({{ p.estoc_minim }})</span>{% else %}<span class="estat ok">✓ Correcte</span>{% endif %}</div></div>

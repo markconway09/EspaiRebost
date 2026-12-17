@@ -1,4 +1,4 @@
-"""Proves d'exportar i importar (famílies, categories i productes en un Excel). Totes les dades són inventades."""
+"""Proves d'exportar i importar (totes les dades en un Excel). Totes les dades són inventades."""
 
 import datetime
 import io
@@ -6,15 +6,17 @@ import tempfile
 from decimal import Decimal
 from unittest import mock
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from . import intercanvi
+from . import intercanvi, permisos
 from .excel import escriure_llibre, llegir_full
-from .models import Activitat, Categoria, Habitatge, MovimentEstoc, Producte, TramPunts
+from .models import (Activitat, Categoria, Cita, Configuracio, Habitatge, Lliurament, MovimentEstoc, Preferencies,
+                     Producte, TramPunts)
 
 
 def _dades():
@@ -62,7 +64,8 @@ class IntercanviTest(TestCase):
     def test_exportar_i_tornar_a_importar_en_una_installacio_buida(self):
         abans = self._instantania()
         contingut, comptes = intercanvi.exporta()
-        self.assertEqual(comptes, {"Famílies": 2, "Categories": 2, "Productes": 1})
+        self.assertEqual({k: comptes[k] for k in ("Famílies", "Categories", "Productes", "Moviments d'estoc")},
+                         {"Famílies": 2, "Categories": 2, "Productes": 1, "Moviments d'estoc": 1})
         # Instal·lació nova: sense res
         MovimentEstoc.objects.all().delete()
         Producte.objects.all().delete()
@@ -71,8 +74,10 @@ class IntercanviTest(TestCase):
 
         pla = intercanvi.analitza(io.BytesIO(contingut))
         self.assertEqual(pla.errors, [])
-        self.assertEqual([(s.titol, len(s.nous), len(s.modificats)) for s in pla.seccions],
-                         [("Categories", 2, 0), ("Productes", 1, 0), ("Famílies", 2, 0)])
+        resum = {s.titol: (len(s.nous), len(s.modificats)) for s in pla.seccions}
+        self.assertEqual({k: resum[k] for k in ("Categories", "Productes", "Famílies", "Moviments d'estoc")},
+                         {"Categories": (2, 0), "Productes": (1, 0), "Famílies": (2, 0), "Moviments d'estoc": (1, 0)})
+        self.assertEqual(resum["Trams de punts"], (0, 0))
         self.assertFalse(Producte.objects.exists(), "analitzar no ha de desar res")
         intercanvi.aplica(pla, None, "dades.xlsx")
         self.assertEqual(self._instantania(), abans)
@@ -80,6 +85,84 @@ class IntercanviTest(TestCase):
         # Tornar-lo a importar no canvia res
         pla = intercanvi.analitza(io.BytesIO(contingut))
         self.assertFalse(pla.hi_ha_canvis)
+
+    def test_copia_completa(self):
+        """Usuaris, aparença, configuració, trams, cites, lliuraments, moviments i activitat: tot torna igual."""
+        u = User.objects.create_user("voluntaria", password="una-contrasenya-llarga", first_name="Marta",
+                                     email="marta@example.org")
+        permisos.aplicar(u, "voluntariat")
+        Preferencies.objects.create(usuari=u, tema="fosc")
+        User.objects.create_superuser("cap", password="una-altra-contrasenya")
+        config = Configuracio.actual()
+        config.nom_entitat, config.minuts_cita, config.families_per_hora = "Entitat de prova", 20, 3
+        config.save()
+        TramPunts.objects.all().delete()
+        TramPunts.objects.create(persones_min=1, persones_max=3, punts=40)
+        TramPunts.objects.create(persones_min=4, persones_max=20, punts=70)
+        hab = Habitatge.objects.get(codi="001")
+        hab.punts_periode = 500
+        hab.save()
+        p = Producte.objects.get(codi="QA01")
+        p.max_petit = None
+        p.save()
+        lliu = Lliurament.objects.create(habitatge=hab, voluntari=u)
+        lliu.posar_quantitat(p, 15)  # més del que hi ha: l'estoc queda a -3 i cal recomptar
+        lliu.finalitzar(usuari=u)
+        Cita.objects.create(habitatge=hab, data_hora=timezone.now().replace(microsecond=0), estat=Cita.ATESA,
+                            lliurament=lliu, nota="Ve amb la germana", creat_per=u)
+        Activitat.registra(u, Activitat.LLIURAMENT, "Ha finalitzat un lliurament de prova")
+
+        def instantania():
+            return (
+                self._instantania(),
+                [(x.username, x.first_name, x.email, x.is_active, x.is_superuser, x.password, permisos.rol_de(x),
+                  sorted(x.user_permissions.values_list("codename", flat=True)), Preferencies.tema_de(x))
+                 for x in User.objects.order_by("username")],
+                [(f.name, getattr(Configuracio.actual(), f.name)) for f in Configuracio._meta.fields],
+                list(TramPunts.objects.values_list("persones_min", "persones_max", "punts")),
+                [(c.habitatge.codi, c.data_hora, c.estat, c.nota, c.lliurament.data_inici.replace(microsecond=0),
+                  c.creat_per.username) for c in Cita.objects.all()],
+                [(l.habitatge.codi, l.estat, l.voluntari.username, l.data_inici.replace(microsecond=0),
+                  [(li.producte.codi, li.quantitat, li.punts_unitat) for li in l.linies.all()])
+                 for l in Lliurament.objects.all()],
+                sorted((m.producte.codi, m.tipus, m.quantitat, m.data.replace(microsecond=0), bool(m.lliurament_id))
+                       for m in MovimentEstoc.objects.all()),
+                list(Producte.objects.values_list("codi", "estoc", "recomptar")),
+                sorted((a.data.replace(microsecond=0), a.nom_usuari, a.descripcio) for a in Activitat.objects.all()),
+            )
+
+        abans = instantania()
+        self.assertEqual(abans[7], [("QA01", -3, True)])
+        contingut, comptes = intercanvi.exporta()
+        self.assertEqual((comptes["Usuaris"], comptes["Cites"], comptes["Lliuraments"]), (2, 1, 1))
+
+        # Una instal·lació nova, buida
+        for model in (Activitat, Cita, MovimentEstoc, Lliurament, Producte, Categoria, Habitatge, Preferencies,
+                      TramPunts, Configuracio):
+            model.objects.all().delete()
+        User.objects.all().delete()
+
+        pla = intercanvi.analitza(io.BytesIO(contingut))
+        self.assertEqual(pla.errors, [])
+        intercanvi.aplica(pla, None, "copia.xlsx")
+        Activitat.objects.filter(descripcio__startswith="Ha importat").delete()
+        self.assertEqual(instantania(), abans)
+        self.assertTrue(self.client.login(username="voluntaria", password="una-contrasenya-llarga"))
+
+        # Tornar-lo a importar no canvia res
+        pla = intercanvi.analitza(io.BytesIO(contingut))
+        self.assertEqual(pla.errors, [])
+        self.assertFalse(pla.hi_ha_canvis, [(s.titol, s.canvis) for s in pla.seccions if s.canvis])
+
+    def test_no_toca_l_usuari_que_importa(self):
+        jo = User.objects.create_superuser("jo", password="la-meva-contrasenya")
+        contingut, _ = intercanvi.exporta()
+        jo.set_password("una-de-nova-123")
+        jo.save()
+        pla = intercanvi.analitza(io.BytesIO(contingut), usuari=jo)
+        self.assertTrue(any("la vostra contrasenya no es canvia" in a for a in pla.avisos))
+        intercanvi.aplica(pla, jo, "x.xlsx")
+        self.assertTrue(User.objects.get(username="jo").check_password("una-de-nova-123"))
 
     def test_actualitza_sense_esborrar_i_avisa_dels_que_no_hi_son(self):
         contingut, _ = intercanvi.exporta()

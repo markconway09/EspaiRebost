@@ -129,12 +129,28 @@ class ReglesTest(Base):
         self.assertEqual(self.llet.estoc, 95)
         self.assertEqual(self.hab.punts_disponibles(), 700 - 15)
 
-    def test_no_es_pot_superar_l_estoc(self):
+    def test_es_pot_superar_l_estoc_i_cal_recomptar(self):
+        """Les compres són en persona: si el programa diu que no en queda però n'hi ha, s'afegeix igualment."""
         self.llet.max_petit = None
         self.llet.save()
+        self.hab.punts_periode = 1000
+        self.hab.save()
         l = Lliurament.objects.create(habitatge=self.hab)
-        with self.assertRaises(ErrorLliurament):
-            l.posar_quantitat(self.llet, 101)
+        avisos = l.posar_quantitat(self.llet, 101)
+        self.assertTrue(any("negatiu" in a for a in avisos))
+        self.assertEqual(l.posar_quantitat(self.llet, 102), [], "l'avís d'estoc només surt la primera vegada")
+        l.finalitzar()
+        self.llet.refresh_from_db()
+        self.assertEqual(self.llet.estoc, -2)
+        self.assertTrue(self.llet.recomptar)
+        self.assertTrue(Activitat.objects.filter(descripcio__contains="cal recomptar-lo").exists())
+        # Un recompte el desmarca
+        u = User.objects.create_user("recompte", password="x")
+        u.user_permissions.add(Permission.objects.get(codename="add_movimentestoc"))
+        self.client.force_login(u)
+        self.client.post(reverse("moviment_rapid"), {"producte": self.llet.pk, "mode": "inventari", "quantitat": 7})
+        self.llet.refresh_from_db()
+        self.assertEqual((self.llet.estoc, self.llet.recomptar), (7, False))
 
     def test_no_es_poden_superar_els_punts(self):
         self.hab.punts_periode = 10
@@ -249,7 +265,8 @@ class VistesTest(Base):
         self.assertTrue(r.json()["avisos"])
         r = self.client.post(url, {"producte": self.llet.pk, "quantitat": 101},
                              content_type="application/json")
-        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.status_code, 200)  # més que l'estoc: es pot, amb un avís
+        self.assertTrue(any("negatiu" in a for a in r.json()["avisos"]))
         r = self.client.post(url, {"producte": self.llet.pk, "quantitat": 1},
                              content_type="application/json")
         r = self.client.post(reverse("botiga_finalitzar", args=[lliu.pk]))
@@ -530,7 +547,9 @@ class TresVistesTest(Base):
 
     def test_serveis_socials(self):
         self.client.force_login(self.ss)
-        self.assertRedirects(self.client.get(reverse("inici")), reverse("serveis"))
+        r = self.client.get(reverse("inici"))
+        self.assertContains(r, "Famílies actives")
+        self.assertNotContains(r, "obrir l'expedient d'una família")  # sense la tenda
         for nom in ("serveis", "habitatges", "serveis_revisions", "serveis_calendari", "serveis_programar",
                     "serveis_horaris", "serveis_trams", "exportar_habitatges"):
             self.assertEqual(self.client.get(reverse(nom)).status_code, 200, nom)
@@ -609,7 +628,7 @@ class TresVistesTest(Base):
         self.client.force_login(self.ss)
         r = self.client.post(reverse("serveis_horaris"), {
             "dies": ["2", "4"], "hora_obertura": "17:00", "hora_tancament": "19:00",
-            "minuts_cita": 20})
+            "minuts_cita": 20, "families_per_hora": 3})
         self.assertRedirects(r, reverse("serveis_horaris"))
         config = Configuracio.actual()
         self.assertEqual(config.llista_dies_atencio(), [2, 4])
@@ -637,6 +656,24 @@ class TresVistesTest(Base):
                                                            "dia": dilluns.isoformat()})
         self.assertContains(r, "11 famílies")
         self.assertContains(r, 'id="families-triar"')
+
+    def test_programar_el_mes_amb_diverses_families_per_hora(self):
+        config = Configuracio.actual()
+        config.dies_atencio = "1"  # només els dilluns: 4 o 5 dies al mes
+        config.save()
+        for n in range(10, 21):
+            Habitatge.objects.create(codi=f"0{n}", nom_principal=f"Família {n}", adults=1,
+                                     data_inici_periode=datetime.date(2026, 1, 1))
+        avui = timezone.localdate()
+        any_, mes = cites.mes_seguent(avui.year, avui.month, 1)
+        # 12 famílies en 4-5 dilluns: amb 1 per hora es reparteixen en hores diferents…
+        hores = {q.time() for _h, q, _m in cites.proposta_mes(any_, mes, config) if q}
+        self.assertGreater(len(hores), 1)
+        # …i amb 3 per hora van totes a la primera hora de cada dia
+        config.families_per_hora = 3
+        config.save()
+        hores = {q.time() for _h, q, _m in cites.proposta_mes(any_, mes, config) if q}
+        self.assertEqual(hores, {config.hora_obertura})
 
     def test_mode_fosc(self):
         admin = User.objects.create_superuser("adm", password="prova12345")

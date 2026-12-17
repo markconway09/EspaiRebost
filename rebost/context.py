@@ -18,7 +18,7 @@ def mostra_calendari_voluntariat(u):
 
 # (url, text, icona, prova, noms d'url que el marquen com a actiu, només al menú complet)
 MENU_PRINCIPAL = [
-    ("inici", "Tenda", "tenda", lambda u: _te(u, "add_lliurament"), ("inici", "botiga"), False),
+    ("inici", "Inici", "inici", lambda u: True, ("inici", "botiga", "sense_permisos"), False),
     ("calendari", "Calendari", "calendari", mostra_calendari_voluntariat, ("calendari",), False),
     ("serveis", "Serveis Socials", "habitatges", lambda u: _te(u, "view_habitatge"),
      ("serveis", "habitatge", "cita"), False),

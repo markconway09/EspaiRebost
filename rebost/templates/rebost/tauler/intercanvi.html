@@ -2,8 +2,8 @@
 {% block titol %}Importar i exportar · Tauler{% endblock %}
 {% block tauler %}
 <h1>Importar i exportar</h1>
-<p class="sec" style="margin-top:0">Les famílies, les categories i els productes (amb l'estoc) en un sol fitxer d'Excel.
-  Serveix per passar les dades a un altre ordinador, per carregar el catàleg en una instal·lació nova
+<p class="sec" style="margin-top:0">Totes les dades del programa en un sol fitxer d'Excel: una còpia completa que es pot obrir i llegir.
+  Serveix per passar les dades a un altre ordinador, per restaurar-les, per carregar el catàleg en una instal·lació nova
   o per revisar-les i corregir-les amb l'Excel.</p>
 
 {% if pla %}
@@ -35,7 +35,7 @@
   <tr><td><b>{{ s.titol }}</b></td><td class="num">{{ s.nous|length }}</td><td class="num">{{ s.modificats|length }}</td>
     <td class="num">{{ s.iguals }}</td><td class="num">{{ s.absents|length }}</td></tr>
   {% endfor %}
-  {% if pla.estoc %}<tr><td><b>Estoc</b></td><td colspan="4">{{ pla.estoc|length }} productes canvien d'estoc (es desa com a «ajust d'inventari»)</td></tr>{% endif %}
+  {% if pla.estoc %}<tr><td><b>Estoc</b></td><td colspan="4">{{ pla.estoc|length }} productes canvien d'estoc ({% if pla.estoc_directe %}es posa el del fitxer, que porta l'historial de moviments{% else %}es desa com a «ajust d'inventari»{% endif %})</td></tr>{% endif %}
 </table></div>
 
 {% for s in pla.seccions %}
@@ -43,18 +43,20 @@
   <details class="caixa" style="margin-top:.8rem">
     <summary><b>{{ s.titol }}:</b> {{ s.nous|length }} {{ s.text_nous }} i {{ s.modificats|length }} {{ s.text_modificats }}</summary>
     <ul style="margin:.6rem 0 0">
-      {% for c in s.canvis %}
+      {% for c in s.canvis|slice:":300" %}
       <li>{% if c.nou %}<b>{% if s.femeni %}Nova{% else %}Nou{% endif %}</b> · {% endif %}<code>{{ c.codi }}</code> {{ c.nom }}
         {% if c.canvis %}<ul class="sec">{% for camp, abans, despres in c.canvis %}<li>{{ camp }}: {{ abans }} → <b>{{ despres }}</b></li>{% endfor %}</ul>{% endif %}
       </li>
       {% endfor %}
     </ul>
+    {% if s.canvis|length > 300 %}<p class="sec" style="margin-bottom:0">… i {{ s.canvis|length|add:"-300" }} més.</p>{% endif %}
   </details>
   {% endif %}
   {% if s.absents %}
   <details class="caixa" style="margin-top:.8rem">
-    <summary><b>{{ s.titol }} que no surten al fitxer:</b> {{ s.absents|length }} (no es toquen)</summary>
-    <ul class="sec" style="margin:.6rem 0 0">{% for a in s.absents %}<li>{{ a }}</li>{% endfor %}</ul>
+    <summary><b>{{ s.titol }} que no surten al fitxer:</b> {{ s.absents|length }} {% if s.esborra_absents %}(<b>s'esborraran</b>: els trams se substitueixen pels del fitxer){% else %}(no es toquen){% endif %}</summary>
+    <ul class="sec" style="margin:.6rem 0 0">{% for a in s.absents|slice:":300" %}<li>{{ a }}</li>{% endfor %}</ul>
+    {% if s.absents|length > 300 %}<p class="sec" style="margin-bottom:0">… i {{ s.absents|length|add:"-300" }} més.</p>{% endif %}
   </details>
   {% endif %}
 {% endfor %}
@@ -74,18 +76,21 @@
     <button class="boto secundari" type="submit">{% if pla.errors or not pla.hi_ha_canvis %}Tornar{% else %}Cancel·lar{% endif %}</button></form>
 </div>
 {% if not pla.errors and not pla.hi_ha_canvis %}<p class="sec">No hi ha res a canviar: les dades ja són les del fitxer.</p>{% endif %}
-<p class="sec petit">Abans d'importar es fa una còpia de seguretat. No s'esborra res: el que no surt al fitxer es queda com està.</p>
+<p class="sec petit">Abans d'importar es fa una còpia de seguretat. No s'esborra res (només els trams de punts que no surten al fitxer):
+  el que no surt al fitxer es queda com està. Del vostre propi usuari no es canvia mai ni la contrasenya ni els permisos.</p>
 
 {% else %}
 
 <h2>Exportar</h2>
 <div class="caixa">
-  <p style="margin-top:0">Un fitxer amb tres fulls: <b>Famílies</b> ({{ comptes.families }}), <b>Categories</b> ({{ comptes.categories }})
-    i <b>Productes</b> ({{ comptes.productes }}, amb l'estoc d'ara). No hi ha els lliuraments ni els usuaris:
-    per a una còpia de tot, feu servir les <a href="{% url 'tauler_copies' %}">còpies de seguretat</a>.</p>
+  <p style="margin-top:0">Una còpia completa, amb un full per a cada cosa: <b>Famílies</b> ({{ comptes.families }}),
+    <b>Categories</b> ({{ comptes.categories }}), <b>Productes</b> ({{ comptes.productes }}, amb l'estoc d'ara),
+    <b>Trams de punts</b>, <b>Configuració</b> (també els horaris), <b>Usuaris</b> ({{ comptes.usuaris }}, amb els permisos,
+    l'aparença i la contrasenya xifrada), <b>Cites</b> ({{ comptes.cites }}), <b>Lliuraments</b> ({{ comptes.lliuraments }}),
+    <b>Moviments d'estoc</b> ({{ comptes.moviments }}) i el registre d'<b>Activitat</b>.</p>
   <div class="caixa avis-clau" style="margin-bottom:.8rem">
     <b>El fitxer porta les dades personals de les famílies sense xifrar.</b> Guardeu-lo en un lloc segur
-    i esborreu-lo quan ja no el necessiteu.
+    (per exemple, un llapis USB que es guardi tancat) i esborreu els que ja no necessiteu.
   </div>
   <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="exportar">
     <button class="boto" type="submit">{% include "rebost/_icona.html" with nom="descarregar" %} Descarregar el fitxer</button></form>
@@ -96,14 +101,18 @@
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accio" value="analitzar">
     <p style="margin-top:0"><input type="file" name="fitxer" accept=".xlsx" required></p>
     <p><label><input type="checkbox" name="estoc" checked> Posar també l'estoc del fitxer</label>
-      <br><span class="sec petit">Si està marcat, l'estoc de cada producte passa a ser el del fitxer (queda com a ajust d'inventari).
+      <br><span class="sec petit">Si està marcat, l'estoc de cada producte passa a ser el del fitxer.
       Desmarqueu-ho si només voleu el catàleg.</span></p>
+    <p><label><input type="checkbox" name="usuaris" checked> Importar també els usuaris</label>
+      <br><span class="sec petit">Amb els permisos, l'aparença i la contrasenya del fitxer. Desmarqueu-ho si el fitxer ve
+      d'una altra instal·lació i aquí ja teniu els usuaris que voleu. El vostre usuari no es toca mai.</span></p>
     <button class="boto" type="submit">Revisar el fitxer</button>
   </form>
   <p class="sec petit" style="margin-bottom:0">Primer es mostra què canviarà; no es desa res fins que no ho confirmeu.
-    Cada fila es busca pel codi: el que és nou s'afegeix i el que ha canviat s'actualitza. No s'esborra mai res.
-    Es pot importar el fitxer exportat aquí (o només algun dels seus fulls), el llistat de famílies de Serveis Socials
-    i el registre de Serveis Socials (full «Directori Usuaris»).</p>
+    Cada fila es busca per la seva clau (el codi, el nom d'usuari, la família i l'hora…): el que és nou s'afegeix i el que ha
+    canviat s'actualitza. L'historial (lliuraments, moviments i activitat) només s'afegeix. Es pot importar el fitxer exportat
+    aquí (o només alguns dels seus fulls), el llistat de famílies de Serveis Socials i el registre de Serveis Socials
+    (full «Directori Usuaris»).</p>
 </div>
 {% endif %}
 {% endblock %}

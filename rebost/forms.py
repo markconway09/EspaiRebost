@@ -310,15 +310,16 @@ class HorarisForm(FormulariBase):
 
     class Meta:
         model = Configuracio
-        fields = ["hora_obertura", "hora_tancament", "minuts_cita"]
+        fields = ["hora_obertura", "hora_tancament", "minuts_cita", "families_per_hora"]
         widgets = {
             "hora_obertura": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
             "hora_tancament": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
             "minuts_cita": forms.NumberInput(attrs={"min": 5, "step": 5, "inputmode": "numeric"}),
+            "families_per_hora": forms.NumberInput(attrs={"min": 1, "max": 50, "inputmode": "numeric"}),
         }
 
     SECCIONS = [("Quan s'atén", ["dies", "hora_obertura", "hora_tancament"]),
-                ("Hores de les cites", ["minuts_cita"])]
+                ("Hores de les cites", ["minuts_cita", "families_per_hora"])]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -331,6 +332,8 @@ class HorarisForm(FormulariBase):
             self.add_error("hora_tancament", "Ha de ser més tard que l'hora d'obertura.")
         if dades.get("minuts_cita") is not None and dades["minuts_cita"] < 5:
             self.add_error("minuts_cita", "Com a mínim 5 minuts.")
+        if dades.get("families_per_hora") is not None and not 1 <= dades["families_per_hora"] <= 50:
+            self.add_error("families_per_hora", "Entre 1 i 50.")
         return dades
 
     def save(self, commit=True):

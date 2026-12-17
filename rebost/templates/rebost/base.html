@@ -97,6 +97,77 @@
       });
   });
 </script>
+<script>
+  // Contrasenyes: un botó amb un ull per veure el que s'ha escrit (i tornar-ho a amagar)
+  (function () {
+    const svg = d => '<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+    const ull = svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+    const ullTancat = svg('<path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.3 2 12 2 12s3.6 7 10 7c1.9 0 3.5-.6 4.9-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>');
+    document.querySelectorAll("input[type=password]").forEach(camp => {
+      const caixa = document.createElement("span");
+      caixa.className = "camp-contrasenya";
+      camp.parentNode.insertBefore(caixa, camp);
+      caixa.appendChild(camp);
+      const boto = document.createElement("button");
+      boto.type = "button";
+      boto.className = "veure-contrasenya";
+      const pinta = visible => {
+        boto.innerHTML = visible ? ullTancat : ull;
+        boto.setAttribute("aria-pressed", visible ? "true" : "false");
+        boto.setAttribute("aria-label", visible ? "Amagar la contrasenya" : "Mostrar la contrasenya");
+        boto.title = boto.getAttribute("aria-label");
+      };
+      pinta(false);
+      boto.addEventListener("click", () => {
+        const visible = camp.type === "password";
+        camp.type = visible ? "text" : "password";
+        pinta(visible);
+        camp.focus();
+      });
+      caixa.appendChild(boto);
+      // En enviar, es torna a amagar (perquè el navegador la tracti com una contrasenya)
+      if (camp.form) camp.form.addEventListener("submit", () => { camp.type = "password"; pinta(false); });
+    });
+  })();
+</script>
+<script>
+  // Números: botons grans − i + (millor que les fletxetes petites del navegador a la tauleta)
+  (function () {
+    document.querySelectorAll("input[type=number]:not([data-sense-botons])").forEach(camp => {
+      if (camp.closest(".camp-numero, table")) return;
+      const caixa = document.createElement("span");
+      caixa.className = "camp-numero";
+      camp.parentNode.insertBefore(caixa, camp);
+      const boto = (text, signe, etiqueta) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "pas"; b.textContent = text; b.tabIndex = -1;
+        b.setAttribute("aria-label", etiqueta);
+        b.addEventListener("click", () => {
+          const pas = parseFloat(camp.step) || 1;
+          const min = camp.min === "" ? -Infinity : parseFloat(camp.min);
+          const max = camp.max === "" ? Infinity : parseFloat(camp.max);
+          const actual = parseFloat(camp.value.replace(",", "."));
+          let nou = (isNaN(actual) ? (signe > 0 ? Math.max(min, 0) - pas : Math.max(min, 0) + pas) : actual) + signe * pas;
+          nou = Math.min(max, Math.max(min, nou));
+          camp.value = Number.isInteger(pas) ? Math.round(nou) : Math.round(nou * 100) / 100;
+          camp.dispatchEvent(new Event("input", {bubbles: true}));
+          camp.dispatchEvent(new Event("change", {bubbles: true}));
+          actualitza();
+        });
+        return b;
+      };
+      const menys = boto("−", -1, "Un menys"), mes = boto("+", 1, "Un més");
+      caixa.append(menys, camp, mes);
+      function actualitza() {
+        const v = parseFloat(camp.value);
+        menys.disabled = camp.disabled || (camp.min !== "" && !isNaN(v) && v <= parseFloat(camp.min));
+        mes.disabled = camp.disabled || (camp.max !== "" && !isNaN(v) && v >= parseFloat(camp.max));
+      }
+      camp.addEventListener("input", actualitza);
+      actualitza();
+    });
+  })();
+</script>
 <script src="{% estatic 'rebost/cerca_viva.js' %}" defer></script>
 {% block scripts %}{% endblock %}
 </body>

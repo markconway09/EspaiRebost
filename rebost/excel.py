@@ -90,13 +90,13 @@ def llegir_full(fitxer, full=None):
 # ---------------------------------------------------------------------------
 
 # Estils (índex dins de cellXfs a _ESTILS)
-_E_CAPCALERA, _E_TEXT, _E_ENTER, _E_NUM, _E_DATA, _E_SINO, _E_TEXT_LLARG = range(1, 8)
+_E_CAPCALERA, _E_TEXT, _E_ENTER, _E_NUM, _E_DATA, _E_SINO, _E_TEXT_LLARG, _E_DATA_HORA = range(1, 9)
 _ESTIL_PER_TIPUS = {"text": _E_TEXT, "enter": _E_ENTER, "num": _E_NUM, "data": _E_DATA,
-                    "sino": _E_SINO, "llarg": _E_TEXT_LLARG}
+                    "sino": _E_SINO, "llarg": _E_TEXT_LLARG, "datahora": _E_DATA_HORA}
 
 _ESTILS = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>
+<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy hh:mm:ss"/></numFmts>
 <fonts count="2">
 <font><sz val="11"/><name val="Calibri"/><family val="2"/></font>
 <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
@@ -111,7 +111,7 @@ _ESTILS = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <border><left style="thin"><color rgb="FFD0D0D0"/></left><right style="thin"><color rgb="FFD0D0D0"/></right><top style="thin"><color rgb="FFD0D0D0"/></top><bottom style="thin"><color rgb="FFD0D0D0"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="9">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
@@ -120,6 +120,7 @@ _ESTILS = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 <xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
@@ -146,6 +147,9 @@ def _cella(ref, valor, tipus):
         return f'<c r="{ref}" s="{estil}"/>'
     if tipus == "sino":
         valor = "Sí" if valor else "No"
+    if tipus == "datahora" and isinstance(valor, datetime.datetime):
+        dies = (valor.replace(tzinfo=None) - datetime.datetime(1899, 12, 30)).total_seconds() / 86400
+        return f'<c r="{ref}" s="{estil}"><v>{dies!r}</v></c>'
     if tipus == "data" and isinstance(valor, datetime.date):
         dies = (valor - datetime.date(1899, 12, 30)).days
         return f'<c r="{ref}" s="{estil}"><v>{dies}</v></c>'
@@ -157,7 +161,7 @@ def _cella(ref, valor, tipus):
 def escriure_xlsx(nom_full, columnes, files, color="2F6B45"):
     """Crea un .xlsx d'un sol full i en retorna els bytes.
 
-    columnes: llista de (títol, amplada, tipus); tipus és text, llarg, enter, num, data o sino.
+    columnes: llista de (títol, amplada, tipus); tipus és text, llarg, enter, num, data, datahora o sino.
     files: llista de llistes de valors, en el mateix ordre que les columnes.
     """
     return escriure_llibre([(nom_full, columnes, files)], color=color)
