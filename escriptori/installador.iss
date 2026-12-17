@@ -77,10 +77,10 @@ Type: filesandordirs; Name: "{app}\_internal"
 const
   Mutex = 'EspaiRebostEnMarxa';
   CarpetaDades = '{localappdata}\EspaiRebost';
+  ClauDesinstal = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ADC2F3-48FB-42F4-8D42-5D492C1C505A}_is1';
 
 var
   EsborrarDades: Boolean;
-  ClauDesinstal = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4ADC2F3-48FB-42F4-8D42-5D492C1C505A}_is1';
 
 function TrosVersio(var S: String): Integer;
 var
