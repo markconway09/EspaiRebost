@@ -28,7 +28,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import __version__, actualitzacions, intercanvi, xifratge
+from . import __version__, actualitzacions, copia_xifrada, intercanvi, xifratge
 from . import permisos
 from .forms import CategoriaForm, UsuariForm, form_configuracio, seccions
 from .models import (Activitat, Categoria, Cita, Configuracio, Habitatge, Lliurament, MovimentEstoc,
@@ -618,27 +618,53 @@ def tauler_intercanvi(request):
 
     accio = request.POST.get("accio") if request.method == "POST" else None
     if accio == "exportar":
+        en_excel = request.POST.get("format") == "excel"
+        contrasenya = request.POST.get("contrasenya", "")
+        if not en_excel:
+            if len(contrasenya) < copia_xifrada.LLARGADA_MINIMA:
+                messages.error(request, f"La contrasenya ha de tenir com a mínim "
+                                        f"{copia_xifrada.LLARGADA_MINIMA} caràcters.")
+                return redirect("tauler_intercanvi")
+            if contrasenya != request.POST.get("contrasenya2", ""):
+                messages.error(request, "Les dues contrasenyes no coincideixen.")
+                return redirect("tauler_intercanvi")
         color = Configuracio.actual().color_principal or "#2f6b45"
         contingut, comptes = intercanvi.exporta(color=color)
         Activitat.registra(request.user, Activitat.SISTEMA,
-                           "Ha exportat les dades a un fitxer (" + ", ".join(
+                           ("Ha exportat les dades a un Excel sense xifrar (" if en_excel else
+                            "Ha exportat les dades a un fitxer xifrat (") + ", ".join(
                                f"{n} {nom.lower()}" for nom, n in comptes.items()) + ")")
-        resposta = HttpResponse(
-            contingut, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        resposta["Content-Disposition"] = (
-            f'attachment; filename="espai_rebost_dades_{timezone.localdate():%Y%m%d}.xlsx"')
+        nom = f"espai_rebost_dades_{timezone.localdate():%Y%m%d}"
+        if en_excel:
+            resposta = HttpResponse(
+                contingut, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            resposta["Content-Disposition"] = f'attachment; filename="{nom}.xlsx"'
+        else:
+            resposta = HttpResponse(copia_xifrada.xifra(contingut, contrasenya),
+                                    content_type="application/octet-stream")
+            resposta["Content-Disposition"] = f'attachment; filename="{nom}{copia_xifrada.EXTENSIO}"'
         return resposta
 
     if accio == "analitzar":
         fitxer = request.FILES.get("fitxer")
-        if not fitxer or not fitxer.name.lower().endswith(".xlsx"):
-            messages.error(request, "Trieu un fitxer d'Excel (.xlsx).")
+        nom_fitxer = fitxer.name.lower() if fitxer else ""
+        if not nom_fitxer.endswith((".xlsx", copia_xifrada.EXTENSIO)):
+            messages.error(request, "Trieu una còpia de l'Espai Rebost (.rebost) o un fitxer d'Excel (.xlsx).")
+            return redirect("tauler_intercanvi")
+        contingut = fitxer.read()
+        if copia_xifrada.es_copia_xifrada(contingut):
+            try:
+                contingut = copia_xifrada.desxifra(contingut, request.POST.get("contrasenya", ""))
+            except copia_xifrada.ErrorCopia as e:
+                messages.error(request, str(e))
+                return redirect("tauler_intercanvi")
+        elif nom_fitxer.endswith(copia_xifrada.EXTENSIO):
+            messages.error(request, "Aquest fitxer no és una còpia de l'Espai Rebost (.rebost).")
             return redirect("tauler_intercanvi")
         _esborra_importacio(request)
         ident = secrets.token_hex(8)
         with open(_carpeta_importacions() / f"{ident}.xlsx", "wb") as desti:
-            for tros in fitxer.chunks():
-                desti.write(tros)
+            desti.write(contingut)
         request.session["importacio"] = {"id": ident, "nom": Path(fitxer.name).name[:120],
                                          "estoc": bool(request.POST.get("estoc")),
                                          "usuaris": bool(request.POST.get("usuaris"))}
@@ -677,7 +703,8 @@ def tauler_intercanvi(request):
     context = {"comptes": {"families": Habitatge.objects.count(), "categories": Categoria.objects.count(),
                            "productes": Producte.objects.count(), "usuaris": User.objects.count(),
                            "cites": Cita.objects.count(), "lliuraments": Lliurament.objects.count(),
-                           "moviments": MovimentEstoc.objects.count()}}
+                           "moviments": MovimentEstoc.objects.count()},
+               "llargada_minima": copia_xifrada.LLARGADA_MINIMA}
     if info:
         context.update(importacio=info, pla=intercanvi.analitza(
             cami, amb_estoc=info["estoc"], amb_usuaris=info.get("usuaris", False), usuari=request.user))

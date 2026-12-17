@@ -35,8 +35,8 @@ Cada persona només veu el que li permet el seu rol.
 - **Informes**: què surt més, què s'esgota, què no surt i què cal comprar. Es poden descarregar per a l'Ajuntament.
 - **Etiquetes**: etiquetes de prestatgeria (24 per full A4) amb el nom, els punts i el codi de cada producte.
 - **Tauler d'administració**: configuració, usuaris i permisos, còpies de seguretat, registre d'activitat i actualitzacions.
-- **Importar i exportar**: totes les dades en un sol fitxer d'Excel (famílies, catàleg i estoc, trams, configuració,
-  usuaris, cites, lliuraments, moviments i activitat), per fer-ne una còpia, passar-les a un altre ordinador o
+- **Importar i exportar**: totes les dades en un sol fitxer xifrat amb contrasenya (.rebost) amb les famílies, catàleg i estoc, trams, configuració,
+  usuaris, cites, lliuraments, moviments i activitat; també es pot treure en Excel sense xifrar. Serveix per fer-ne una còpia, passar-les a un altre ordinador o
   carregar-les en una instal·lació nova. Abans d'importar es mostra què canviarà. També s'hi pot importar el registre
   de Serveis Socials.
 

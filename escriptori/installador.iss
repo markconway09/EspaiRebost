@@ -1,5 +1,5 @@
 ; Instal·lador de l'Espai Rebost (Inno Setup 6). Es compila amb escriptori/construir.py:
-;     ISCC /DVersio=1.2.0 installador.iss   ->  dist\EspaiRebost-Setup-1.2.0.exe
+;     ISCC /DVersio=1.2.1 installador.iss   ->  dist\EspaiRebost-Setup-1.2.1.exe
 ;
 ; - S'instal·la per a l'usuari (no demana permisos d'administrador): així el mateix programa es pot
 ;   actualitzar sol des del tauler, sense que ningú hagi d'acceptar cap avís de Windows al servidor.

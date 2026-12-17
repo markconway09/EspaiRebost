@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from . import intercanvi, permisos
+from . import copia_xifrada, intercanvi, permisos
 from .excel import escriure_llibre, llegir_full
 from .models import (Activitat, Categoria, Cita, Configuracio, Habitatge, Lliurament, MovimentEstoc, Preferencies,
                      Producte, TramPunts)
@@ -248,6 +248,28 @@ class IntercanviTest(TestCase):
         self.assertTrue(nova[0].celiac)
 
 
+class CopiaXifradaTest(TestCase):
+    def test_xifra_i_desxifra(self):
+        xifrat = copia_xifrada.xifra(b"dades de prova", "secreta123")
+        self.assertTrue(xifrat.startswith(copia_xifrada.CAPCALERA))
+        self.assertNotIn(b"dades de prova", xifrat)
+        self.assertEqual(copia_xifrada.desxifra(xifrat, "secreta123"), b"dades de prova")
+        self.assertNotEqual(xifrat, copia_xifrada.xifra(b"dades de prova", "secreta123"))  # sal nova cada vegada
+
+    def test_contrasenya_dolenta_o_fitxer_malmes(self):
+        xifrat = copia_xifrada.xifra(b"dades de prova", "secreta123")
+        with self.assertRaises(copia_xifrada.ErrorCopia):
+            copia_xifrada.desxifra(xifrat, "secreta124")
+        with self.assertRaises(copia_xifrada.ErrorCopia):
+            copia_xifrada.desxifra(xifrat[:-5] + b"AAAAA", "secreta123")
+        with self.assertRaises(copia_xifrada.ErrorCopia):
+            copia_xifrada.desxifra(b"PK\x03\x04 un excel", "secreta123")
+
+    def test_contrasenya_massa_curta(self):
+        with self.assertRaises(copia_xifrada.ErrorCopia):
+            copia_xifrada.xifra(b"x", "curta")
+
+
 @override_settings(DADES_DIR=tempfile.mkdtemp())
 class PaginaIntercanviTest(TestCase):
     def setUp(self):
@@ -260,11 +282,52 @@ class PaginaIntercanviTest(TestCase):
         r = self.client.get(self.url)
         self.assertEqual(r.status_code, 302)
 
-    def test_exportar(self):
-        r = self.client.post(self.url, {"accio": "exportar"})
+    def test_exportar_en_excel_sense_xifrar(self):
+        r = self.client.post(self.url, {"accio": "exportar", "format": "excel"})
         self.assertEqual(r.status_code, 200)
         self.assertIn("espai_rebost_dades_", r["Content-Disposition"])
+        self.assertIn(".xlsx", r["Content-Disposition"])
         self.assertEqual(llegir_full(io.BytesIO(r.content), "Productes")[1][0], "QA01")
+
+    def test_exportar_xifrat(self):
+        r = self.client.post(self.url, {"accio": "exportar", "contrasenya": "secreta123", "contrasenya2": "secreta123"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(".rebost", r["Content-Disposition"])
+        self.assertNotIn(b"Ferrer Pons", r.content)
+        self.assertNotIn(b"QA01", r.content)
+        excel = copia_xifrada.desxifra(r.content, "secreta123")
+        self.assertEqual(llegir_full(io.BytesIO(excel), "Productes")[1][0], "QA01")
+
+    def test_exportar_xifrat_demana_una_bona_contrasenya(self):
+        r = self.client.post(self.url, {"accio": "exportar", "contrasenya": "curta", "contrasenya2": "curta"},
+                             follow=True)
+        self.assertContains(r, "com a mínim 8 caràcters")
+        r = self.client.post(self.url, {"accio": "exportar", "contrasenya": "secreta123", "contrasenya2": "altra1234"},
+                             follow=True)
+        self.assertContains(r, "no coincideixen")
+        r = self.client.post(self.url, {"accio": "exportar"}, follow=True)
+        self.assertContains(r, "com a mínim 8 caràcters")
+
+    def test_importar_fitxer_xifrat(self):
+        xifrat = copia_xifrada.xifra(intercanvi.exporta()[0], "secreta123")
+        Producte.objects.filter(codi="QA01").update(nom="Canviat")
+        r = self.client.post(self.url, {"accio": "analitzar", "contrasenya": "secreta123",
+                                        "fitxer": _fitxer(xifrat, "copia.rebost")}, follow=True)
+        self.assertContains(r, "importarà de <code>copia.rebost</code>")
+        self.assertContains(r, "Canviat → <b>Cigrons</b>")
+
+    def test_importar_fitxer_xifrat_amb_contrasenya_dolenta(self):
+        xifrat = copia_xifrada.xifra(intercanvi.exporta()[0], "secreta123")
+        r = self.client.post(self.url, {"accio": "analitzar", "contrasenya": "dolenta123",
+                                        "fitxer": _fitxer(xifrat, "copia.rebost")}, follow=True)
+        self.assertContains(r, "La contrasenya no és correcta")
+        self.assertNotIn("importacio", self.client.session)
+
+    def test_importar_rebost_que_no_ho_es(self):
+        r = self.client.post(self.url, {"accio": "analitzar", "contrasenya": "secreta123",
+                                        "fitxer": _fitxer(b"no res", "copia.rebost")}, follow=True)
+        self.assertContains(r, "no és una còpia de l")
+        self.assertNotIn("importacio", self.client.session)
 
     @mock.patch("rebost.vistes_tauler.call_command")
     def test_revisar_i_importar(self, copia):

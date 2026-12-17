@@ -2,9 +2,8 @@
 {% block titol %}Importar i exportar · Tauler{% endblock %}
 {% block tauler %}
 <h1>Importar i exportar</h1>
-<p class="sec" style="margin-top:0">Totes les dades del programa en un sol fitxer d'Excel: una còpia completa que es pot obrir i llegir.
-  Serveix per passar les dades a un altre ordinador, per restaurar-les, per carregar el catàleg en una instal·lació nova
-  o per revisar-les i corregir-les amb l'Excel.</p>
+<p class="sec" style="margin-top:0">Totes les dades del programa en un sol fitxer xifrat amb una contrasenya (.rebost).
+  Serveix per passar les dades a un altre ordinador, per restaurar-les o per carregar el catàleg en una instal·lació nova.</p>
 
 {% if pla %}
 <h2>Què s'importarà de <code>{{ importacio.nom }}</code></h2>
@@ -88,18 +87,29 @@
     <b>Trams de punts</b>, <b>Configuració</b> (també els horaris), <b>Usuaris</b> ({{ comptes.usuaris }}, amb els permisos,
     l'aparença i la contrasenya xifrada), <b>Cites</b> ({{ comptes.cites }}), <b>Lliuraments</b> ({{ comptes.lliuraments }}),
     <b>Moviments d'estoc</b> ({{ comptes.moviments }}) i el registre d'<b>Activitat</b>.</p>
-  <div class="caixa avis-clau" style="margin-bottom:.8rem">
-    <b>El fitxer porta les dades personals de les famílies sense xifrar.</b> Guardeu-lo en un lloc segur
-    (per exemple, un llapis USB que es guardi tancat) i esborreu els que ja no necessiteu.
-  </div>
   <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="exportar">
-    <button class="boto" type="submit">{% include "rebost/_icona.html" with nom="descarregar" %} Descarregar el fitxer</button></form>
+    <p><label>Contrasenya del fitxer<br><input type="password" name="contrasenya" minlength="{{ llargada_minima }}" required autocomplete="new-password"></label></p>
+    <p><label>Repetiu la contrasenya<br><input type="password" name="contrasenya2" minlength="{{ llargada_minima }}" required autocomplete="new-password"></label></p>
+    <p class="sec petit">Com a mínim {{ llargada_minima }} caràcters. Caldrà per importar el fitxer.
+      <b>Apunteu-la en un lloc segur: sense la contrasenya, el fitxer no es pot obrir de cap manera.</b></p>
+    <button class="boto" type="submit">{% include "rebost/_icona.html" with nom="descarregar" %} Descarregar el fitxer xifrat</button></form>
+  <details style="margin-top:1rem">
+    <summary class="sec">Descarregar-ho en Excel, sense xifrar</summary>
+    <div class="caixa avis-clau" style="margin:.6rem 0">
+      <b>L'Excel porta les dades personals de les famílies sense xifrar</b>: qualsevol que tingui el fitxer les pot llegir.
+      Feu-lo servir només per revisar o corregir les dades amb l'Excel, i esborreu-lo en acabar.
+    </div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="exportar"><input type="hidden" name="format" value="excel">
+      <button class="boto secundari" type="submit">Descarregar l'Excel sense xifrar</button></form>
+  </details>
 </div>
 
 <h2>Importar</h2>
 <div class="caixa">
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accio" value="analitzar">
-    <p style="margin-top:0"><input type="file" name="fitxer" accept=".xlsx" required></p>
+    <p style="margin-top:0"><input type="file" name="fitxer" accept=".rebost,.xlsx" required></p>
+    <p><label>Contrasenya del fitxer<br><input type="password" name="contrasenya" autocomplete="off"></label>
+      <br><span class="sec petit">Només per als fitxers xifrats (.rebost). Els d'Excel no en porten.</span></p>
     <p><label><input type="checkbox" name="estoc" checked> Posar també l'estoc del fitxer</label>
       <br><span class="sec petit">Si està marcat, l'estoc de cada producte passa a ser el del fitxer.
       Desmarqueu-ho si només voleu el catàleg.</span></p>
@@ -111,7 +121,7 @@
   <p class="sec petit" style="margin-bottom:0">Primer es mostra què canviarà; no es desa res fins que no ho confirmeu.
     Cada fila es busca per la seva clau (el codi, el nom d'usuari, la família i l'hora…): el que és nou s'afegeix i el que ha
     canviat s'actualitza. L'historial (lliuraments, moviments i activitat) només s'afegeix. Es pot importar el fitxer exportat
-    aquí (o només alguns dels seus fulls), el llistat de famílies de Serveis Socials i el registre de Serveis Socials
+    aquí (el xifrat o l'Excel, o només alguns dels seus fulls), el llistat de famílies de Serveis Socials i el registre de Serveis Socials
     (full «Directori Usuaris»).</p>
 </div>
 {% endif %}

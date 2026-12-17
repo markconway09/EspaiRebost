@@ -93,6 +93,7 @@ dates no van xifrats (calen per obrir l'expedient i calcular els períodes). La 
 - `rebost/permisos.py`: catàleg de permisos i rols
 - `rebost/excel.py`: lectura i escriptura de fitxers Excel sense dependències
 - `rebost/intercanvi.py`: exportar i importar famílies, categories i productes (Tauler › Importar i exportar)
+- `rebost/copia_xifrada.py`: xifra i desxifra amb contrasenya el fitxer exportat (.rebost: scrypt + Fernet)
 - `rebost/arrencada.py`: en engegar, còpia si ha canviat la versió, migracions, trams de punts i rols
   (no hi ha cap catàleg al codi: una instal·lació nova no té categories ni productes)
 - `rebost/primera.py`: primera configuració (crear l'administrador o importar dades)
