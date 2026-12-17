@@ -2,3 +2,4 @@
 pyinstaller==6.22.3
 pystray==0.19.5
 pillow==13.0.0
+pefile==2024.8.26
