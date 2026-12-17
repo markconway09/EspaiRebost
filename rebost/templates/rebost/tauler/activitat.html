@@ -1,0 +1,32 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Activitat · Tauler{% endblock %}
+{% block tauler %}
+<h1>Activitat</h1>
+<p class="sec" style="margin-top:0">Qui ha fet què i quan. Per protegir les famílies, només hi surt el codi de l'expedient, mai el nom.
+  Es conserva {{ dies }} dies.</p>
+
+<form class="filtres" method="get">
+  <select name="tipus" onchange="this.form.submit()" aria-label="Tipus">
+    <option value="">Tots els tipus</option>
+    {% for codi, nom in tipus %}<option value="{{ codi }}"{% if codi == tipus_actiu %} selected{% endif %}>{{ nom }}</option>{% endfor %}
+  </select>
+  <select name="usuari" onchange="this.form.submit()" aria-label="Usuari">
+    <option value="">Tots els usuaris</option>
+    {% for u in usuaris %}<option value="{{ u }}"{% if u == usuari_actiu %} selected{% endif %}>{{ u }}</option>{% endfor %}
+  </select>
+  <noscript><button class="boto secundari" type="submit">Filtrar</button></noscript>
+  {% if tipus_actiu or usuari_actiu %}<a class="boto secundari petit" href="{% url 'tauler_activitat' %}">Treure filtres</a>{% endif %}
+</form>
+
+<div class="caixa">
+  {% include "rebost/tauler/_activitat.html" with files=pagina.object_list %}
+</div>
+
+{% if pagina.has_other_pages %}
+<nav class="paginacio" aria-label="Pàgines">
+  {% if pagina.has_previous %}<a class="boto secundari petit" href="?tipus={{ tipus_actiu }}&usuari={{ usuari_actiu|urlencode }}&pagina={{ pagina.previous_page_number }}">← Més recents</a>{% endif %}
+  <span class="sec">Pàgina {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boto secundari petit" href="?tipus={{ tipus_actiu }}&usuari={{ usuari_actiu|urlencode }}&pagina={{ pagina.next_page_number }}">Més antigues →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Horaris d'atenció{% endblock %}
+{% block serveis %}
+<h1>Horaris d'atenció</h1>
+<p class="sec" style="margin-top:0">Quins dies i a quines hores s'atén a la tenda. Serveixen per proposar les hores de les cites i avisar si una cita cau fora d'horari. A cada hora s'hi poden posar tantes famílies com calgui.</p>
+
+<div class="col-gran">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<ul class="missatges">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% for titol, camps in seccions %}
+    <fieldset class="caixa bloc-form">
+      <legend>{{ titol }}</legend>
+      <div class="camps">
+      {% for camp in camps %}
+        <div class="camp{% if camp.name == 'dies' %} camp-ample{% endif %}{% if camp.errors %} amb-error{% endif %}">
+          <label{% if camp.name != 'dies' %} for="{{ camp.id_for_label }}"{% endif %}>{{ camp.label|capfirst }}</label>
+          {% if camp.name == "dies" %}<div class="xips dies-setmana">{% for op in camp %}<label class="xip">{{ op.tag }} {{ op.choice_label }}</label>{% endfor %}</div>
+          {% else %}{{ camp }}{% endif %}
+          {% if camp.help_text %}<div class="petit">{{ camp.help_text }}</div>{% endif %}
+          {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="barra-accions"><button class="boto" type="submit">Desar els horaris</button></div>
+  </form>
+
+  <div class="caixa">
+    <h2>Amb els horaris actuals</h2>
+    {% if exemple %}
+    <dl class="dades">
+      <dt>Dies</dt><dd>{{ dies|capfirst }}</dd>
+      <dt>Hores que es proposen</dt><dd>{{ exemple|length }} ({{ exemple.0|time:"H:i" }} – {{ exemple|last|time:"H:i" }})</dd>
+      <dt>Dies d'atenció aquest mes</dt><dd>{{ dies_mes }}</dd>
+      <dt>Famílies actives</dt><dd>{{ actives }}</dd>
+      {% if dies_mes %}<dt>Repartides, unes</dt><dd>{{ per_dia }} famílies per dia</dd>{% endif %}
+    </dl>
+    <p class="petit" style="margin-bottom:0">No hi ha límit de famílies per hora ni per dia.</p>
+    {% else %}
+    <p class="sec" style="margin:0">Marqueu almenys un dia d'atenció.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

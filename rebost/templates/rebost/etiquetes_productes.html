@@ -1,0 +1,311 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Etiquetes de producte{% endblock %}
+{% block contingut %}
+<div class="capcalera no-imprimir">
+  <h1 style="margin-right:auto">Etiquetes de producte</h1>
+  <button class="boto" type="button" onclick="window.print()">Imprimir</button>
+</div>
+
+<div class="caixa no-imprimir opcions-etiq">
+  <div class="fila">
+    <form method="get" style="flex:1 1 220px">
+      <label for="categoria" style="margin-top:0">Categoria</label>
+      <select name="categoria" id="categoria" onchange="this.form.submit()">
+        <option value="">Totes</option>
+        {% for c in categories %}<option value="{{ c.codi }}" {% if c.codi == cat %}selected{% endif %}>{{ c.codi }} · {{ c.nom }}</option>{% endfor %}
+      </select>
+    </form>
+
+    {# Desplegable 1: quins productes s'imprimeixen #}
+    <div style="flex:2 1 280px">
+      <span class="titol-camp" id="titol-productes" style="margin-top:0">Productes</span>
+      <details class="desplegable" id="tria-productes">
+        <summary aria-labelledby="titol-productes resum-tria"><span id="resum-tria">Tots ({{ productes|length }})</span></summary>
+        <div class="desplegable-cos">
+          <div class="eines-tria">
+            <div class="cap-full"><b id="resum-tria-full">Productes</b><button type="button" class="boto petit" data-tanca>Fet</button></div>
+            <input type="search" id="cerca-tria" placeholder="Cercar per nom o codi" aria-label="Cercar productes" autocomplete="off" enterkeyhint="search">
+            <div class="fila-botons">
+              <button type="button" class="boto secundari petit" data-tria="tots">Marcar-los tots</button>
+              <button type="button" class="boto secundari petit" data-tria="cap">Desmarcar-los tots</button>
+            </div>
+          </div>
+          {% regroup productes by categoria as grups %}
+          {% for g in grups %}
+          <div class="grup-tria">
+            {% if not cat %}
+            <label class="cap-grup"><input type="checkbox" data-tot-grup checked>
+              <span><b>{{ g.grouper.codi }} · {{ g.grouper.nom }}</b> <span class="sec">({{ g.list|length }})</span></span></label>
+            {% endif %}
+            <ul class="llista-tria">
+              {% for p in g.list %}
+              <li data-cerca="{{ p.nom }} {{ p.unitat }} {{ p.codi }} {{ p.codi_barres|default:'' }}"><label><input type="checkbox" value="{{ p.pk }}" checked>
+                <span><b>{{ p.nom }}</b> <span class="sec">{% if p.unitat %}{{ p.unitat }} · {% endif %}{{ p.codi }}</span></span></label></li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+          <p class="sec" id="tria-buida" hidden>Cap producte coincideix amb la cerca.</p>
+        </div>
+      </details>
+    </div>
+
+    {# Desplegable 2: mida i format de les etiquetes #}
+    <div style="flex:1 1 240px">
+      <span class="titol-camp" id="titol-opcions" style="margin-top:0">Mida i format</span>
+      <details class="desplegable" id="opcions-format">
+        <summary aria-labelledby="titol-opcions resum-opcions"><span id="resum-opcions">Normal · 24 per full</span></summary>
+        <div class="desplegable-cos ample">
+          <div class="cap-full"><b>Mida i format</b><button type="button" class="boto petit" data-tanca>Fet</button></div>
+          <h2>Mida i distribució</h2>
+          <div class="fila">
+            <div style="flex:2 1 320px">
+              <span class="titol-camp" id="titol-mida">Mida de l'etiqueta</span>
+              <div class="segmentat" role="group" aria-labelledby="titol-mida" id="presets">
+                <button type="button" data-cols="2" data-files="4">Molt gran</button>
+                <button type="button" data-cols="2" data-files="6">Gran</button>
+                <button type="button" data-cols="3" data-files="8">Normal</button>
+                <button type="button" data-cols="4" data-files="10">Petita</button>
+              </div>
+            </div>
+            <div style="flex:1 1 110px">
+              <label for="op-cols">Per fila</label>
+              <select id="op-cols" data-opcio="cols">{% for n in "12345" %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+            </div>
+            <div style="flex:1 1 110px">
+              <label for="op-files">Files per full</label>
+              <select id="op-files" data-opcio="files">{% for n in "123456789" %}<option value="{{ n }}">{{ n }}</option>{% endfor %}<option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option></select>
+            </div>
+          </div>
+          <p class="sec" id="mida-resultant" style="margin:.5rem 0 0"></p>
+
+          <div class="fila">
+            <div style="flex:2 1 320px">
+              <span class="titol-camp" id="titol-codi">Mida del codi</span>
+              <div class="segmentat" role="group" aria-labelledby="titol-codi" id="mida-codi">
+                <button type="button" data-codi="normal">Normal</button>
+                <button type="button" data-codi="gran">Gran</button>
+                <button type="button" data-codi="molt-gran">Molt gran</button>
+              </div>
+            </div>
+            <div style="flex:1 1 110px">
+              <label for="op-copies">Còpies de cada una</label>
+              <input type="number" id="op-copies" data-opcio="copies" min="1" max="50" inputmode="numeric">
+            </div>
+            <div style="flex:1 1 110px">
+              <label for="op-inici">Començar a la posició</label>
+              <input type="number" id="op-inici" data-opcio="inici" min="1" inputmode="numeric" aria-describedby="ajuda-inici">
+            </div>
+          </div>
+          <p class="sec petit" id="ajuda-inici" style="margin:.4rem 0 0">«Començar a la posició» deixa en blanc les primeres etiquetes del full, per aprofitar un full adhesiu ja començat.</p>
+
+          <h2>Què surt a l'etiqueta</h2>
+          <div class="interruptors">
+            {% for clau, text in mostrar %}
+            <label class="interruptor"><input type="checkbox" data-opcio="{{ clau }}"><span class="pista" aria-hidden="true"></span><span>{{ text }}</span></label>
+            {% endfor %}
+          </div>
+
+          <div class="peu-opcions">
+            <button type="button" class="boto secundari petit" id="restablir">Restablir les opcions</button>
+            <button type="button" class="boto petit tanca-peu" data-tanca>Fet</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+  <p id="resum-impressio" role="status" style="margin:.8rem 0 0"></p>
+</div>
+<div class="fons-full no-imprimir" aria-hidden="true"></div>
+<p class="petit no-imprimir">En imprimir, deixeu l'escala al 100 % (no «ajusta a la pàgina») i activeu «Gràfics de fons» perquè surti la franja de color.</p>
+
+{% if not productes %}
+<p class="sec">No hi ha cap producte actiu{% if cat %} en aquesta categoria{% endif %}.</p>
+{% endif %}
+<div class="vista-previa">
+<div class="full-impressio" id="full">
+  {% for p in productes %}
+  {% with pts=p.punts|punts %}
+  <article class="etiq-prod" data-id="{{ p.pk }}">
+    <div class="ep-info">
+      <span class="ep-cat">{{ p.categoria.nom }}</span>
+      <b class="ep-nom">{{ p.nom }}</b>
+      {% if p.unitat %}<span class="ep-unitat">{{ p.unitat }}</span>{% endif %}
+      <span class="ep-codi">{{ p.codi }}</span>
+    </div>
+    <div class="ep-preu">
+      <span class="ep-punts{% if pts|length > 3 %} llarg{% endif %}">{{ pts }}</span>
+      <span class="ep-unit-punts">{% if pts == "1" %}punt{% else %}punts{% endif %}</span>
+    </div>
+  </article>
+  {% endwith %}
+  {% endfor %}
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  const CLAU = "rebost-etiquetes-opcions";
+  const PER_DEFECTE = {cols: 3, files: 8, codi: "normal", copies: 1, inici: 1,
+                       cat: true, unitat: true, punts: true, franja: true, tall: true};
+  const PRESETS = {"2x4": "Molt gran", "2x6": "Gran", "3x8": "Normal", "4x10": "Petita"};
+  const full = document.getElementById("full");
+  const originals = [...full.children];
+  const caselles = [...document.querySelectorAll(".llista-tria input[type=checkbox]")];
+  const grups = [...document.querySelectorAll(".grup-tria")];
+  const norm = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  let op;
+  try { op = Object.assign({}, PER_DEFECTE, JSON.parse(localStorage.getItem(CLAU) || "{}")); }
+  catch (e) { op = Object.assign({}, PER_DEFECTE); }
+
+  const enter = (v, min, max, def) => { v = parseInt(v, 10); return isNaN(v) ? def : Math.min(max, Math.max(min, v)); };
+  const mm = v => (Math.round(v * 10) / 10).toLocaleString("ca");
+  const plural = (n, u, p) => n + " " + (n === 1 ? u : p);
+
+  function desa() { try { localStorage.setItem(CLAU, JSON.stringify(op)); } catch (e) { /* sense desar */ } }
+
+  // Ajusta el codi perquè hi càpiga sencer (els codis llargs es fan una mica més petits).
+  function ajustaCodis() {
+    full.querySelectorAll(".ep-codi").forEach(el => {
+      el.style.removeProperty("--ajust");
+      let ajust = 1;
+      while (el.scrollWidth > el.clientWidth + 1 && ajust > .4) {
+        ajust -= .05; el.style.setProperty("--ajust", ajust.toFixed(2));
+      }
+    });
+  }
+
+  // La casella de cada categoria: marcada, desmarcada o a mitges segons els seus productes
+  function sincronitzaGrups() {
+    grups.forEach(g => {
+      const tot = g.querySelector("[data-tot-grup]");
+      if (!tot) return;
+      const seves = [...g.querySelectorAll(".llista-tria input")];
+      const marcades = seves.filter(c => c.checked).length;
+      tot.checked = marcades === seves.length;
+      tot.indeterminate = marcades > 0 && marcades < seves.length;
+    });
+  }
+
+  function aplica() {
+    op.cols = enter(op.cols, 1, 5, 3); op.files = enter(op.files, 1, 14, 8);
+    const perFull = op.cols * op.files;
+    op.copies = enter(op.copies, 1, 50, 1); op.inici = enter(op.inici, 1, perFull, 1);
+
+    // Controls
+    document.querySelectorAll("[data-opcio]").forEach(c => {
+      const v = op[c.dataset.opcio];
+      if (c.type === "checkbox") c.checked = !!v; else if (document.activeElement !== c) c.value = v;
+    });
+    document.getElementById("op-inici").max = perFull;
+    document.querySelectorAll("#presets button").forEach(b =>
+      b.setAttribute("aria-pressed", +b.dataset.cols === op.cols && +b.dataset.files === op.files));
+    document.querySelectorAll("#mida-codi button").forEach(b => b.setAttribute("aria-pressed", b.dataset.codi === op.codi));
+    sincronitzaGrups();
+
+    // Aparença
+    full.style.setProperty("--cols", op.cols);
+    full.style.setProperty("--files", op.files);
+    full.dataset.codi = op.codi;
+    ["cat", "unitat", "punts", "franja", "tall"].forEach(k => full.classList.toggle("sense-" + k, !op[k]));
+
+    // Etiquetes: les triades, amb les còpies, després dels buits del principi
+    const triats = new Set(caselles.filter(c => c.checked).map(c => c.value));
+    const nous = [];
+    for (let i = 1; i < op.inici; i++) {
+      const buit = document.createElement("div"); buit.className = "etiq-buida"; buit.setAttribute("aria-hidden", "true");
+      nous.push(buit);
+    }
+    let n = 0;
+    originals.forEach(e => {
+      if (!triats.has(e.dataset.id)) return;
+      for (let c = 0; c < op.copies; c++) { nous.push(c ? e.cloneNode(true) : e); n++; }
+    });
+    full.replaceChildren(...nous);
+    ajustaCodis();
+
+    // Resums
+    const t = triats.size;
+    document.getElementById("resum-tria").textContent =
+      t === caselles.length ? `Tots (${t})` : t === 0 ? "Cap producte" : `${t} de ${caselles.length} productes`;
+    document.getElementById("resum-tria-full").textContent = `Productes · ${t} de ${caselles.length}`;
+    const nomMida = PRESETS[op.cols + "x" + op.files] || `${op.cols} × ${op.files}`;
+    document.getElementById("resum-opcions").textContent = `${nomMida} · ${perFull} per full`;
+    document.getElementById("mida-resultant").textContent =
+      `Cada etiqueta fa ${mm(198 / op.cols)} × ${mm(284 / op.files)} mm · ${perFull} per full A4.`;
+    const fulls = n ? Math.ceil((n + op.inici - 1) / perFull) : 0;
+    document.getElementById("resum-impressio").innerHTML =
+      `S'imprimiran <b>${plural(n, "etiqueta", "etiquetes")}</b> en ${plural(fulls, "full", "fulls")} A4.`;
+    desa();
+  }
+
+  // Opcions de mida i format
+  document.querySelectorAll("[data-opcio]").forEach(c => c.addEventListener(c.type === "number" ? "input" : "change", () => {
+    const k = c.dataset.opcio;
+    if (c.type === "checkbox") op[k] = c.checked;
+    else if (c.type === "number" && c.value === "") return;   // s'està escrivint
+    else op[k] = c.value;
+    aplica();
+  }));
+  document.querySelectorAll("#op-copies, #op-inici").forEach(c => c.addEventListener("blur", () => { c.value = op[c.dataset.opcio]; }));
+  document.querySelectorAll("#presets button").forEach(b => b.addEventListener("click", () => {
+    op.cols = +b.dataset.cols; op.files = +b.dataset.files; aplica();
+  }));
+  document.querySelectorAll("#mida-codi button").forEach(b => b.addEventListener("click", () => { op.codi = b.dataset.codi; aplica(); }));
+  document.getElementById("restablir").addEventListener("click", () => { op = Object.assign({}, PER_DEFECTE); aplica(); });
+
+  // Triar productes: un per un, per categoria sencera, o els que surten a la cerca
+  caselles.forEach(c => c.addEventListener("change", aplica));
+  document.querySelectorAll("[data-tot-grup]").forEach(tot => tot.addEventListener("change", () => {
+    tot.closest(".grup-tria").querySelectorAll(".llista-tria li:not([hidden]) input").forEach(c => { c.checked = tot.checked; });
+    aplica();
+  }));
+  document.querySelectorAll("[data-tria]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".llista-tria li:not([hidden]) input").forEach(c => { c.checked = b.dataset.tria === "tots"; });
+    aplica();
+  }));
+  document.getElementById("cerca-tria").addEventListener("input", e => {
+    const q = norm(e.target.value.trim());
+    let algun = false;
+    grups.forEach(g => {
+      let visibles = 0;
+      g.querySelectorAll(".llista-tria li").forEach(li => {
+        li.hidden = !!q && !norm(li.dataset.cerca).includes(q);
+        if (!li.hidden) visibles++;
+      });
+      g.hidden = visibles === 0;
+      algun = algun || visibles > 0;
+    });
+    document.getElementById("tria-buida").hidden = algun;
+    const ocultes = !!q;
+    document.querySelector('[data-tria="tots"]').textContent = ocultes ? "Marcar els trobats" : "Marcar-los tots";
+    document.querySelector('[data-tria="cap"]').textContent = ocultes ? "Desmarcar els trobats" : "Desmarcar-los tots";
+  });
+
+  // Desplegables: només un d'obert; es tanquen clicant fora, amb Escape o amb «Fet»
+  const desplegables = [...document.querySelectorAll(".desplegable")];
+  desplegables.forEach(d => {
+    d.addEventListener("toggle", () => {
+      if (!d.open) return;
+      desplegables.forEach(altre => { if (altre !== d) altre.open = false; });
+      const cerca = d.querySelector("#cerca-tria");
+      if (cerca && matchMedia("(pointer: fine)").matches) cerca.focus();
+    });
+    d.addEventListener("keydown", e => {
+      if (e.key === "Escape" && d.open) { d.open = false; d.querySelector("summary").focus(); }
+    });
+    d.querySelectorAll("[data-tanca]").forEach(b => b.addEventListener("click", () => {
+      d.open = false; d.querySelector("summary").focus();
+    }));
+  });
+  document.addEventListener("click", e => {
+    desplegables.forEach(d => { if (d.open && !d.contains(e.target)) d.open = false; });
+  });
+
+  aplica();
+})();
+</script>
+{% endblock %}

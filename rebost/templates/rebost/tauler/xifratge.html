@@ -1,0 +1,37 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Xifratge · Tauler{% endblock %}
+{% block tauler %}
+<h1>Xifratge de les dades de les famílies</h1>
+<div class="caixa">
+  {% if error %}
+  <ul class="missatges"><li class="error">⚠ {{ error }}</li></ul>
+  {% else %}
+  <p style="margin-top:0"><span class="estat ok">✓ Actiu</span> Els noms, telèfons, persones, especificitats, al·lèrgies i comentaris de les
+    {{ habitatges }} famílies es guarden xifrats a la base de dades.</p>
+  {% endif %}
+  <dl class="dades">
+    <dt>Clau</dt><dd><code>{{ origen }}</code></dd>
+    {% if empremta %}<dt>Empremta</dt><dd><code>{{ empremta }}</code></dd>{% endif %}
+  </dl>
+  <p class="sec" style="margin-bottom:0">L'empremta serveix per comprovar que una còpia de la clau és la bona: si la carregueu en un altre
+    ordinador, ha de sortir la mateixa empremta.</p>
+</div>
+
+<h2>Guardar una còpia de la clau</h2>
+<div class="caixa avis-clau">
+  <p style="margin-top:0"><b>Sense aquest fitxer de clau, les dades de les famílies no es poden recuperar mai.</b>
+    Les còpies de seguretat no el porten (així, si es perd un llapis amb una còpia, ningú no la pot llegir).</p>
+  <p>Guardeu la clau en un lloc segur i <b>separat</b> de les còpies: per exemple, un llapis USB que guardi la persona responsable,
+    o imprès en un sobre tancat. No l'envieu per correu ni la deseu al mateix llapis que les còpies.</p>
+  {% if pot_descarregar and not error %}
+  <form method="post" action="{% url 'tauler_clau_descarregar' %}">
+    {% csrf_token %}
+    <label class="camp-casella"><input type="checkbox" class="casella" name="entes" value="1" required>
+      Ho entenc: guardaré la clau en un lloc segur i no la compartiré.</label>
+    <p style="margin-bottom:0"><button class="boto" type="submit">{% include "rebost/_icona.html" with nom="cadenat" %} Descarregar la clau</button></p>
+  </form>
+  {% elif not pot_descarregar %}
+  <p class="sec" style="margin-bottom:0">Només un administrador pot descarregar la clau.</p>
+  {% endif %}
+</div>
+{% endblock %}

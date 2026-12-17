@@ -1,0 +1,9 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Sense permisos{% endblock %}
+{% block contingut %}
+<div class="caixa" style="max-width:620px;margin:2rem auto;text-align:center">
+  <h1>Encara no teniu cap permís</h1>
+  <p>El vostre usuari ({{ user.username }}) existeix, però no té accés a cap pantalla.
+    Demaneu a un administrador que us activi els permisos a <i>Tauler › Usuaris</i>.</p>
+</div>
+{% endblock %}

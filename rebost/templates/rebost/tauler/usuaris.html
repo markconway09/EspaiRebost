@@ -1,0 +1,35 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Usuaris · Tauler{% endblock %}
+{% block tauler %}
+<div class="capcalera">
+  <h1>Usuaris</h1>
+  <a class="boto" href="{% url 'tauler_usuari_nou' %}">+ Nou usuari</a>
+</div>
+<p class="sec" style="margin-top:0">Cada persona que fa servir el programa hauria de tenir el seu usuari (mai compartit).
+  Si algú deixa de col·laborar, desactiveu-lo: es conserva qui ha fet cada lliurament.</p>
+
+<div class="taula-scroll"><table class="taula resp">
+  <tr class="cap"><th>Usuari</th><th>Nom</th><th>Rol</th><th>Permisos</th><th>Darrera entrada</th><th>Estat</th><th></th></tr>
+  {% for u, rol, n in usuaris %}
+  <tr class="clicable" onclick="location.href='{% url 'tauler_usuari' u.pk %}'">
+    <td><a class="enllac principal" href="{% url 'tauler_usuari' u.pk %}">{{ u.username }}</a>{% if u.pk == user.pk %} <span class="sec">(vós)</span>{% endif %}</td>
+    <td class="ample">{{ u.get_full_name|default:"—" }}</td>
+    <td data-label="Rol">{% if u.is_superuser %}<span class="etiqueta etiqueta-admin">Administrador</span>{% else %}<span class="etiqueta">{{ rol }}</span>{% endif %}</td>
+    <td class="sec" data-label="Permisos">{% if u.is_superuser %}Tots{% else %}{{ n }} de {{ total_permisos }}{% endif %}</td>
+    <td class="sec" data-label="Darrera entrada">{% if u.last_login %}{{ u.last_login|date:"j/n/Y H:i" }}{% else %}Mai{% endif %}</td>
+    <td data-label="Estat">{% if u.is_active %}<span class="estat ok">Actiu</span>{% else %}<span class="estat neutre">Desactivat</span>{% endif %}</td>
+    <td><a class="boto secundari petit" href="{% url 'tauler_usuari' u.pk %}">Editar</a></td>
+  </tr>
+  {% endfor %}
+</table></div>
+
+<h2>Rols</h2>
+<div class="caixa">
+  <dl class="dades">
+    <dt>Administrador</dt><dd style="font-weight:400">Ho veu i ho pot fer tot: la tenda, el tauler de Serveis Socials i aquest tauler.</dd>
+    {% for clau, r in rols.items %}<dt>{{ r.1 }}</dt><dd style="font-weight:400">{{ r.2 }}</dd>{% endfor %}
+    <dt>Personalitzat</dt><dd style="font-weight:400">Sense plantilla: només els permisos que hi marqueu.</dd>
+  </dl>
+  <p class="sec" style="margin-bottom:0">El rol només és el punt de partida: a cada usuari es poden activar o desactivar els permisos un per un.</p>
+</div>
+{% endblock %}

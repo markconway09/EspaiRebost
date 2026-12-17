@@ -1,0 +1,15 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Cita {{ h.codi }}{% endblock %}
+{% block serveis %}
+<div class="molla"><a href="{{ tornar }}">← Tornar</a> · <a href="{% url 'habitatge_detall' h.pk %}">{{ h.codi }} · {{ h.nom_principal }}</a></div>
+<h1>Cita de l'habitatge {{ h.codi }}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}<input type="hidden" name="tornar" value="{{ tornar }}">
+  {% include "rebost/_formulari.html" %}
+  {% if cita.lliurament_id %}<p class="sec">Atesa amb el <a href="{% url 'lliurament_detall' cita.lliurament_id %}">lliurament #{{ cita.lliurament_id }}</a>.</p>{% endif %}
+  <div class="barra-accions">
+    <button class="boto" type="submit">Desar</button>
+    <a class="boto secundari" href="{{ tornar }}">Cancel·lar</a>
+  </div>
+</form>
+{% endblock %}

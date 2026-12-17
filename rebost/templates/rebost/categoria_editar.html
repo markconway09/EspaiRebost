@@ -1,0 +1,35 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}{% if nova %}Nova categoria{% else %}Categoria {{ cat.codi }}{% endif %}{% endblock %}
+{% block tauler %}
+<div class="molla"><a href="{% url 'tauler_cataleg' %}">← Catàleg i estoc</a></div>
+<h1>{% if nova %}Nova categoria{% else %}Categoria {{ cat.codi }} · {{ cat.nom }}{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% include "rebost/_formulari.html" %}
+  <p class="sec">El codi és el que hi ha a l'etiqueta de la prestatgeria i el principi del codi dels productes nous (ex.: LE → LE13).</p>
+  <div class="barra-accions">
+    <button class="boto" type="submit">{% if nova %}Crear categoria{% else %}Desar{% endif %}</button>
+    <a class="boto secundari" href="{% url 'tauler_cataleg' %}">Cancel·lar</a>
+  </div>
+</form>
+
+{% if not nova and perms.rebost.delete_categoria %}
+<div class="caixa" style="margin-top:1.4rem;border-color:#e9b8b3">
+  <h2 style="margin-top:0">Esborrar la categoria</h2>
+  <form method="post" action="{% url 'categoria_esborrar' cat.pk %}"
+        onsubmit="return confirm('Segur que voleu esborrar la categoria {{ cat.codi|escapejs }}?')">
+    {% csrf_token %}
+    {% if num_productes %}
+      <p style="margin-top:0">Té <b>{{ num_productes }}</b> productes. Abans d'esborrar-la, es passaran a:</p>
+      <select name="moure_a" required>
+        <option value="">— Trieu una categoria —</option>
+        {% for a in altres %}<option value="{{ a.pk }}">{{ a.codi }} · {{ a.nom }}</option>{% endfor %}
+      </select>
+    {% else %}
+      <p style="margin-top:0">No té cap producte.</p>
+    {% endif %}
+    <p><button class="boto perill" type="submit">Esborrar la categoria</button></p>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

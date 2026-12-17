@@ -1,0 +1,93 @@
+{% extends "rebost/base.html" %}
+{% load static rebost_extres %}
+{% block titol %}Tenda · {{ hab.codi }}{% endblock %}
+{% block classe_body %}pantalla-tenda{% endblock %}
+{% block tornar %}<a class="tornar" href="{% url 'inici' %}" title="Tornar a l'inici (la cistella es guarda)">{% include "rebost/_icona.html" with nom="enrere" %}Inici</a>{% endblock %}
+{% block contingut %}
+<div class="caixa capcal-tenda">
+  <div class="qui">
+    <div class="nom">{{ hab.codi }} · {{ hab.nom_principal }}</div>
+    <div class="sec">{% if hab.nom_suplent %}Suplent: {{ hab.nom_suplent }} · {% endif %}{{ hab.adults }} adults{% if hab.seniors %} · {{ hab.seniors }} sèniors{% endif %} · {{ hab.nens }} nens · {{ hab.infants }} infants
+      · {{ visites }} visites{% if darrera %} (darrera {{ darrera|date:"d/m" }}){% endif %}</div>
+    <div class="etiquetes-hab">
+      {% for e in hab.especificitats %}<span class="estat avis">⚠ {{ e }}</span>{% endfor %}
+      {% if hab.revisio_caducada %}<span class="estat perill">Revisió caducada ({{ hab.data_revisio|date:"d/m/Y" }})</span>{% endif %}
+    </div>
+    {% if hab.comentaris %}<div class="nota-hab">📝 {{ hab.comentaris|linebreaksbr }}</div>{% endif %}
+  </div>
+  <div class="punts-tenda">
+    <div class="xifres-punts">
+      <div><span class="sec">Disponibles</span><b id="punts-disponibles">–</b></div>
+      <div><span class="sec">Cistella</span><b id="punts-cistella">–</b></div>
+      <div id="m-restants"><span class="sec">Restaran</span><b id="punts-restants">–</b></div>
+    </div>
+    <div class="nivell punts gruixut" role="progressbar" aria-label="Punts utilitzats" id="barra-punts"><i id="barra-punts-i"></i></div>
+    <div class="nivell-text"><span>Període {{ periode.0|date:"d/m" }}–{{ periode.1|date:"d/m" }}</span><span>{{ hab.punts_periode }} punts</span></div>
+  </div>
+</div>
+
+<div class="tenda">
+  <section>
+    <form id="form-codi" autocomplete="off" class="cercador" role="search">
+      <label for="codi" class="visualment-amagat">Cercar un producte o un codi</label>
+      <span class="lupa" aria-hidden="true">🔍</span>
+      <input type="search" id="codi" placeholder="Cerqueu un producte o escriviu el codi" autocapitalize="characters" enterkeyhint="go">
+      <button type="button" id="netejar" class="netejar" aria-label="Esborrar la cerca" hidden>✕</button>
+    </form>
+
+    <div class="categories" id="categories"></div>
+
+    <div class="cap-panell">
+      <h2 id="titol-panell">Habituals d'aquest habitatge</h2>
+      <span class="sec" id="sub-panell"></span>
+    </div>
+    <div class="productes" id="productes" aria-live="polite"></div>
+  </section>
+
+  <aside class="caixa cistella" id="cistella-panell">
+    <div class="cap-cistella">
+      <h2>Cistella</h2>
+      <span class="sec" id="unitats">0 unitats</span>
+    </div>
+    <ul id="cistella"></ul>
+    <div class="total"><span>Total</span><span id="total-punts">0 punts</span></div>
+    <button class="boto gran" type="button" id="boto-finalitzar">Finalitzar lliurament</button>
+    <form method="post" action="{% url 'botiga_anullar' lliu.pk %}" style="margin-top:.6rem"
+          onsubmit="return confirm('Segur que voleu descartar aquesta cistella?')">
+      {% csrf_token %}
+      <button class="boto perill" type="submit" style="width:100%">Descartar cistella</button>
+    </form>
+  </aside>
+</div>
+
+<!-- Barra inferior per a pantalles estretes -->
+<div class="barra-cistella" id="barra-cistella">
+  <button type="button" class="resum" id="anar-cistella"><b id="barra-unitats">0</b> unitats · <b id="barra-punts-txt">0</b> punts</button>
+  <button type="button" class="boto" id="barra-finalitzar">Finalitzar</button>
+</div>
+
+<dialog class="dialeg" id="dialeg-finalitzar">
+  <h2>Finalitzar el lliurament?</h2>
+  <p class="sec" style="margin-top:-.4rem">{{ hab.codi }} · {{ hab.nom_principal }}</p>
+  <ul class="resum-final" id="resum-final"></ul>
+  <div class="total"><span id="resum-unitats"></span><span id="resum-punts"></span></div>
+  <p id="resum-restants" class="previsio"></p>
+  <p id="resum-maxims" class="estat avis supera-resum" hidden></p>
+  <form method="post" action="{% url 'botiga_finalitzar' lliu.pk %}" class="fila">
+    {% csrf_token %}
+    <button class="boto gran" type="submit">Sí, finalitzar</button>
+    <button class="boto secundari gran" type="button" id="tancar-final">Tornar</button>
+  </form>
+</dialog>
+
+<div class="avis-flotant" id="avis" role="alert"></div>
+{{ dades|json_script:"dades-botiga" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.URL_QUANTITAT = "{% url 'api_quantitat' lliu.pk %}";
+  window.CSRF = "{{ csrf_token }}";
+</script>
+<script src="{% estatic 'rebost/botiga.js' %}"></script>
+{% endblock %}

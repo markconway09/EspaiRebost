@@ -1,0 +1,152 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}{{ h.codi }} · {{ h.nom_principal }}{% endblock %}
+{% block serveis %}
+<div class="molla"><a href="{% url 'habitatges' %}">← Famílies</a></div>
+<div class="capcalera">
+  <h1>{{ h.codi }} · {{ h.nom_principal }} {% if not h.actiu %}<span class="estat neutre">Inactiu</span>{% endif %}</h1>
+  {% if perms.rebost.add_lliurament and h.actiu %}<a class="boto" href="{% url 'botiga' h.pk %}">Obrir a la tenda</a>{% endif %}
+  {% if perms.rebost.change_habitatge %}<a class="boto secundari" href="{% url 'habitatge_editar' h.pk %}">Editar</a>{% endif %}
+  {% if perms.rebost.delete_habitatge %}<a class="boto perill" href="{% url 'habitatge_esborrar' h.pk %}">Esborrar dades</a>{% endif %}
+</div>
+
+{% if h.revisio_caducada %}<ul class="missatges"><li class="error">⚠ La revisió de l'expedient va caducar el {{ h.data_revisio|date:"d/m/Y" }}.</li></ul>{% endif %}
+
+<div class="col-gran">
+  <div class="pila">
+    <div class="caixa">
+      <h2>Punts del període</h2>
+      <p class="sec" style="margin-top:0">Del {{ inici|date:"d/m/Y" }} al {{ final|date:"d/m/Y" }} · {{ h.get_periodicitat_mesos_display|lower }}</p>
+      <div class="xifres" style="margin-bottom:.6rem">
+        <div class="xifra"><div class="nom">Disponibles</div><div class="valor">{{ disponibles|punts }}</div></div>
+        <div class="xifra"><div class="nom">Gastats</div><div class="valor">{{ gastats|punts }}</div></div>
+        <div class="xifra"><div class="nom">Assignats</div><div class="valor">{{ h.punts_periode }}</div></div>
+      </div>
+      <div class="nivell punts" style="height:14px"><i style="width:{{ percent }}%"></i></div>
+      <div class="nivell-text"><span>{{ percent }}% gastat</span><span>{{ h.punts_periode }} punts</span></div>
+    </div>
+
+    {% if cites %}
+    <div class="caixa" id="cites">
+      <div class="capcalera" style="margin-bottom:.3rem"><h2 style="margin:0;margin-right:auto">Cites</h2>
+        {% if perms.rebost.view_cita %}<a class="boto secundari petit" href="{% url 'serveis_calendari' %}">Calendari</a>{% endif %}</div>
+      {% if cites.properes %}
+      <ul class="llista-cites">
+        {% for ct in cites.properes %}
+        <li>
+          <span class="quan"><b>{{ ct.data_hora|date:"D j/n/Y" }}</b> · {{ ct.data_hora|time:"H:i" }}</span>
+          <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% else %}neutre{% endif %}">{{ ct.get_estat_display }}</span>
+          {% if ct.nota %}<span class="sec">{{ ct.nota }}</span>{% endif %}
+          <span class="accions-fila">
+            {% if perms.rebost.change_cita %}<a class="boto secundari petit" href="{% url 'cita_editar' ct.pk %}">Canviar</a>{% endif %}
+            {% if perms.rebost.delete_cita %}<form method="post" action="{% url 'cita_esborrar' ct.pk %}" onsubmit="return confirm('Treure aquesta cita?')">{% csrf_token %}<button class="boto perill petit" type="submit">Treure</button></form>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="buit" style="padding:1rem">No té cap cita programada.</p>
+      {% endif %}
+
+      {% if perms.rebost.add_cita and h.actiu %}
+      <details class="eina-cites"{% if not cites.properes %} open{% endif %}>
+        <summary>Programar cites cada mes</summary>
+        <form method="post" action="{% url 'cita_repetir' h.pk %}" class="form-cites">
+          {% csrf_token %}
+          <div class="camps">
+            <div class="camp"><label for="rep-data">Primera cita</label><input type="date" id="rep-data" name="data" value="{{ proposta_data|date:'Y-m-d' }}" required></div>
+            <div class="camp"><label for="rep-hora">Hora</label><input type="time" id="rep-hora" name="hora" value="{{ proposta_hora|time:'H:i' }}" step="300" required></div>
+            <div class="camp"><label for="rep-mesos">Quants mesos</label><input type="number" id="rep-mesos" name="mesos" value="12" min="1" max="24" inputmode="numeric"></div>
+            <div class="camp"><label for="rep-mode">Cada mes…</label>
+              <select id="rep-mode" name="mode">
+                <option value="setmana">el mateix dia de la setmana (p. ex. el 2n dimarts)</option>
+                <option value="dia">el mateix dia del mes (p. ex. el dia 10)</option>
+              </select></div>
+          </div>
+          <label class="camp-casella" style="margin:.6rem 0"><input type="checkbox" class="casella" name="substituir" value="1"> Treure abans les cites programades que ja tingui a partir d'aquesta data</label>
+          <button class="boto" type="submit">Posar les cites</button>
+          <p class="petit" style="margin-bottom:0">Els mesos que ja tinguin una cita no es toquen. Si alguna cau fora de l'horari d'atenció, s'avisa.</p>
+        </form>
+      </details>
+      <details class="eina-cites">
+        <summary>Afegir una sola cita</summary>
+        <form method="post" action="{% url 'cita_nova' %}" class="form-cites">
+          {% csrf_token %}<input type="hidden" name="habitatge" value="{{ h.pk }}">
+          <input type="hidden" name="tornar" value="{% url 'habitatge_detall' h.pk %}#cites">
+          <div class="camps">
+            <div class="camp"><label for="una-data">Dia</label><input type="date" id="una-data" name="data" value="{{ proposta_data|date:'Y-m-d' }}" required></div>
+            <div class="camp"><label for="una-hora">Hora</label><input type="time" id="una-hora" name="hora" value="{{ proposta_hora|time:'H:i' }}" step="300" required></div>
+            <div class="camp camp-ample"><label for="una-nota">Nota (opcional)</label><input type="text" id="una-nota" name="nota" maxlength="300"></div>
+          </div>
+          <button class="boto" type="submit">Afegir la cita</button>
+        </form>
+      </details>
+      {% endif %}
+
+      {% if cites.passades %}
+      <details class="eina-cites">
+        <summary>Cites anteriors ({{ cites.passades|length }})</summary>
+        <ul class="llista-cites">
+          {% for ct in cites.passades %}
+          <li><span class="quan">{{ ct.data_hora|date:"j/n/Y H:i" }}</span>
+            <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% else %}neutre{% endif %}">{{ ct.get_estat_display }}</span>
+            {% if perms.rebost.change_cita %}<a class="boto secundari petit" href="{% url 'cita_editar' ct.pk %}">Canviar</a>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="caixa">
+      <h2>Lliuraments</h2>
+      {% if lliuraments %}
+      <div class="taula-scroll"><table class="taula resp">
+        <tr class="cap"><th>Núm.</th><th>Data</th><th class="num">Unitats</th><th class="num">Punts</th><th>Estat</th><th>Voluntari</th></tr>
+        {% for l in lliuraments %}
+        <tr class="clicable" onclick="location.href='{% url 'lliurament_detall' l.pk %}'">
+          <td><a class="enllac principal" href="{% url 'lliurament_detall' l.pk %}">#{{ l.pk }}</a></td>
+          <td>{{ l.data_finalitzacio|default:l.data_inici|date:"d/m/Y H:i" }}</td>
+          <td class="num" data-label="Unitats">{{ l.unitats|default:0 }}</td><td class="num" data-label="Punts">{{ l.punts|punts }}</td>
+          <td>{% include "rebost/_estat_lliurament.html" %}</td>
+          <td class="sec amaga-mobil">{{ l.voluntari|default:"" }}</td>
+        </tr>
+        {% endfor %}
+      </table></div>
+      {% else %}<p class="buit">Encara no ha fet cap lliurament.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="pila">
+    <div class="caixa">
+      <h2>Dades</h2>
+      <dl class="dades">
+        <dt>Suplent</dt><dd>{{ h.nom_suplent|default:"—" }}</dd>
+        <dt>Telèfon</dt><dd>{{ h.telefon|default:"—" }}</dd>
+        <dt>Adults (13-65)</dt><dd>{{ h.adults }}</dd>
+        <dt>Sèniors (més de 65)</dt><dd>{{ h.seniors }}</dd>
+        <dt>Nens (4-12)</dt><dd>{{ h.nens }}</dd>
+        <dt>Infants (0-3)</dt><dd>{{ h.infants }}</dd>
+        <dt>Revisió</dt><dd>{{ h.data_revisio|date:"d/m/Y"|default:"—" }}</dd>
+      </dl>
+      <h3>Especificitats</h3>
+      <p>{% for e in h.especificitats %}<span class="estat avis">{{ e }}</span> {% empty %}<span class="sec">Cap</span>{% endfor %}</p>
+      {% if h.comentaris %}<h3>Comentaris</h3><p>{{ h.comentaris|linebreaksbr }}</p>{% endif %}
+    </div>
+
+    <div class="caixa">
+      <h2>Què s'emporta més</h2>
+      <p class="sec" style="margin-top:0">Unitats dels últims 6 mesos</p>
+      {% if preferits %}
+      <div class="barres">
+        {% for p in preferits %}
+        <div class="barra-fila" title="{{ p.producte__nom }} · {{ p.producte__unitat }}: {{ p.t }} unitats">
+          <div class="et">{{ p.producte__nom }} <span class="sec">· {{ p.producte__unitat }}</span></div>
+          <div class="pista"><span class="carril"><i style="width:{{ p.percent }}%"></i></span><b style="flex-basis:2.5rem">{{ p.t }}</b></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="buit">Sense dades.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

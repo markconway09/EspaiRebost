@@ -1,0 +1,103 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Actualitzacions · Tauler{% endblock %}
+{% block tauler %}
+<h1>Actualitzacions</h1>
+<p class="sec" style="margin-top:0">Versió instal·lada: <b>{{ versio }}</b>.
+  Abans d'instal·lar una versió nova es fa sempre una còpia de seguretat; les dades no es toquen.</p>
+
+{% with f=feina.fase %}
+{% if f == "descarregant" or f == "comprovant" or f == "copia" or f == "instal·lant" %}
+<div class="caixa" id="progres" data-versio="{{ versio }}" data-estat="{% url 'tauler_actualitzacions_estat' %}">
+  <h2 style="margin-top:0">S'està actualitzant…</h2>
+  <p id="progres-text" style="margin-bottom:.4rem">{{ feina.missatge }}</p>
+  <progress id="progres-barra" max="100" value="{{ feina.progres }}" style="width:100%"></progress>
+  <p class="sec petit" style="margin-bottom:0">No tanqueu el programa. Quan acabi, aquesta pàgina es tornarà a carregar sola.
+    Les tauletes només s'han de tornar a carregar (o tornar a entrar).</p>
+</div>
+<script>
+  (function () {
+    const caixa = document.getElementById("progres"), text = document.getElementById("progres-text"),
+          barra = document.getElementById("progres-barra"), inicial = caixa.dataset.versio;
+    let caigut = false;
+    async function mira() {
+      try {
+        const r = await fetch(caixa.dataset.estat, { cache: "no-store" });
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        if (d.versio !== inicial || caigut || d.fase === "error" || d.fase === "") { location.reload(); return; }
+        text.textContent = d.missatge; barra.value = d.progres;
+      } catch (e) {
+        caigut = true;
+        text.textContent = "El programa s'està reiniciant amb la versió nova…";
+        barra.removeAttribute("value");
+      }
+      setTimeout(mira, 2000);
+    }
+    setTimeout(mira, 1500);
+  })();
+</script>
+{% elif f == "error" %}
+<ul class="missatges"><li class="error">L'última actualització no s'ha pogut fer: {{ feina.error }}</li></ul>
+{% endif %}
+{% endwith %}
+
+<h2>Per internet</h2>
+<div class="caixa">
+  <div class="capcalera" style="margin-bottom:.5rem">
+    <div>
+      {% if comprovacio.comprovat_data %}
+        <span class="sec">Última comprovació: fa {{ comprovacio.comprovat_data|timesince }}.</span>
+        {% if comprovacio.error %}<br><span class="sec">{{ comprovacio.error }}</span>{% endif %}
+      {% else %}<span class="sec">Encara no s'ha comprovat mai.</span>{% endif %}
+    </div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="comprovar">
+      <button class="boto secundari" type="submit">Comprovar ara</button></form>
+  </div>
+
+  {% if comprovacio.es_nova %}
+    <h3 style="margin-bottom:.3rem">Versió nova: {{ comprovacio.versio }}</h3>
+    <p class="sec" style="margin-top:0">{% if comprovacio.publicat_data %}Publicada el {{ comprovacio.publicat_data|date:"j/n/Y" }} · {% endif %}{{ comprovacio.mida|filesizeformat }}</p>
+    {% if comprovacio.notes %}<div class="caixa" style="background:transparent">{{ comprovacio.notes|linebreaks }}</div>{% endif %}
+    {% if pot_installar %}
+    <form method="post" onsubmit="return confirm('S\'instal·larà la versió {{ comprovacio.versio|escapejs }}. El programa s\'aturarà uns segons: les tauletes que estiguin fent un lliurament l\'han d\'acabar abans. Continuar?')">
+      {% csrf_token %}<input type="hidden" name="accio" value="github">
+      <p style="margin-bottom:0"><button class="boto" type="submit">{% include "rebost/_icona.html" with nom="descarregar" %} Descarregar i instal·lar</button></p>
+    </form>
+    {% else %}
+    <p class="sec" style="margin-bottom:0">Aquest programa s'està executant des del codi font: les actualitzacions només
+      s'instal·len a la versió instal·lada (EspaiRebost.exe).</p>
+    {% endif %}
+  {% elif comprovacio.versio %}
+    <p style="margin-bottom:0"><span class="estat ok">✓ Al dia</span> Teniu la versió més nova.</p>
+  {% endif %}
+  <p class="sec petit" style="margin-bottom:0">Si l'ordinador té internet, el programa ho comprova sol un cop al dia i avisa al Resum del tauler.
+    Mai no s'actualitza sense que un administrador ho demani.</p>
+</div>
+
+<h2>Sense internet (llapis USB)</h2>
+<div class="caixa">
+  <ol style="margin-top:0;padding-left:1.2rem">
+    <li>En un ordinador amb internet, obriu <code>https://github.com/{{ repo }}/releases/latest</code> i descarregueu
+      els <b>dos</b> fitxers: <code>EspaiRebost-Setup-x.y.z.exe</code> i <code>EspaiRebost-Setup-x.y.z.exe.sig</code>.</li>
+    <li>Copieu-los a un llapis USB.</li>
+    <li>Pugeu-los aquí (des d'aquest ordinador o qualsevol de la xarxa del local). Es comprova la signatura abans d'instal·lar.</li>
+  </ol>
+  {% if pot_installar %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accio" value="fitxer">
+    <label for="fitxers">Instal·lador i signatura (seleccioneu-los tots dos)</label>
+    <input type="file" id="fitxers" name="fitxers" accept=".exe,.sig" multiple required>
+    <p style="margin-bottom:0"><button class="boto secundari" type="submit">Comprovar i instal·lar</button></p>
+  </form>
+  {% endif %}
+  <p class="sec petit" style="margin-bottom:0">També es pot fer doble clic a l'instal·lador directament a l'ordinador servidor:
+    s'atura el programa, s'actualitza i es torna a engegar, i en arrencar es fa la còpia de seguretat. En aquest cas no es
+    comprova la signatura: feu-ho només amb fitxers descarregats de la pàgina oficial.</p>
+</div>
+
+<h2>Tornar enrere</h2>
+<div class="caixa">
+  <p style="margin:0">Una versió antiga no pot obrir dades que ja ha fet servir una de més nova. Si una actualització dona problemes:
+    instal·leu la versió anterior (l'instal·lador avisarà que és més antiga: accepteu-ho), restaureu la còpia feta just abans d'actualitzar
+    (<a href="{% url 'tauler_copies' %}">Còpies de seguretat</a>, i esborreu el fitxer <code>versio.txt</code> de la carpeta de dades).</p>
+</div>
+{% endblock %}

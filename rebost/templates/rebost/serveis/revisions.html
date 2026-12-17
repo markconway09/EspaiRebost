@@ -1,0 +1,15 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Revisions{% endblock %}
+{% block serveis %}
+<h1>Revisions dels expedients</h1>
+<p class="sec" style="margin-top:0">Famílies actives amb la revisió caducada o en els propers {{ dies }} dies.</p>
+
+<h2>Caducades ({{ caducades|length }})</h2>
+{% include "rebost/serveis/_llista_revisio.html" with llista=caducades to="perill" buit="Cap revisió caducada." %}
+<h2>Properes ({{ aviat|length }})</h2>
+{% include "rebost/serveis/_llista_revisio.html" with llista=aviat to="avis" buit="Cap revisió en els propers dies." %}
+{% if sense %}
+<h2>Sense data de revisió ({{ sense|length }})</h2>
+{% include "rebost/serveis/_llista_revisio.html" with llista=sense to="neutre" buit="" %}
+{% endif %}
+{% endblock %}

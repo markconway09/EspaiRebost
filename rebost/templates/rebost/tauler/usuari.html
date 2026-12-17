@@ -1,0 +1,110 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}{% if nou %}Nou usuari{% else %}{{ usuari.username }}{% endif %} · Tauler{% endblock %}
+{% block tauler %}
+<div class="molla"><a href="{% url 'tauler_usuaris' %}">← Usuaris</a></div>
+<h1>{% if nou %}Nou usuari{% else %}Usuari {{ usuari.username }}{% endif %}</h1>
+{% if not nou %}<p class="sec" style="margin-top:0">
+  {% if usuari.last_login %}Darrera entrada: {{ usuari.last_login|date:"j/n/Y H:i" }}{% else %}No ha entrat mai{% endif %}
+  · Alta: {{ usuari.date_joined|date:"j/n/Y" }} · {{ n_lliuraments }} lliuraments fets</p>{% endif %}
+
+<form method="post" novalidate autocomplete="off" id="form-usuari">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="missatges">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+  {% for titol, camps in seccions %}{% if forloop.first %}
+  {% include "rebost/tauler/_bloc_camps.html" %}
+  {% endif %}{% endfor %}
+
+  <fieldset class="caixa bloc-form">
+    <legend>Rol</legend>
+    <p class="sec" style="margin-top:0">El rol decideix quina pantalla veu en entrar i marca els permisos habituals. Després els podeu canviar un per un.</p>
+    <div class="opcions-rol">
+      {% for op in form.rol %}
+      <label class="opcio-rol">{{ op.tag }}<span><b>{{ op.choice_label }}</b><br><span class="sec">
+        {% if op.data.value == "administrador" %}Ho pot fer tot, també gestionar usuaris i còpies.{% if not form.pot_fer_admins %} (Només un administrador ho pot canviar.){% endif %}
+        {% elif op.data.value == "personalitzat" %}Sense plantilla: només els permisos que marqueu.
+        {% else %}{% for clau, r in rols.items %}{% if clau == op.data.value %}{{ r.2 }}{% endif %}{% endfor %}{% endif %}
+      </span></span></label>
+      {% endfor %}
+    </div>
+    {% for e in form.rol.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+  </fieldset>
+
+  <fieldset class="caixa bloc-form" id="bloc-permisos">
+    <legend>Permisos</legend>
+    <p class="sec" style="margin-top:0" id="avis-admin" hidden>Un administrador té tots els permisos: no cal marcar-ne cap.</p>
+    {% for e in form.permisos.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+    <div id="llista-permisos">
+    {% for area, items in arees %}
+      <div class="area-permisos">
+        <div class="cap-area"><h3>{{ area }}</h3>
+          <button type="button" class="boto secundari petit" data-tots="{{ forloop.counter }}">Tots</button>
+          <button type="button" class="boto secundari petit" data-cap="{{ forloop.counter }}">Cap</button></div>
+        <div class="interruptors" data-area="{{ forloop.counter }}">
+        {% for p in items %}
+          <label class="interruptor">
+            <input type="checkbox" name="permisos" value="{{ p.clau }}"{% if p.marcat %} checked{% endif %}>
+            <span class="pista" aria-hidden="true"></span>
+            <span><b>{{ p.text }}</b>{% if p.ajuda %}<br><span class="sec">{{ p.ajuda }}</span>{% endif %}</span>
+          </label>
+        {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+  </fieldset>
+
+  {% for titol, camps in seccions %}{% if not forloop.first %}
+  {% include "rebost/tauler/_bloc_camps.html" %}
+  {% endif %}{% endfor %}
+
+  <div class="barra-accions">
+    <button class="boto" type="submit">{% if nou %}Crear l'usuari{% else %}Desar{% endif %}</button>
+    <a class="boto secundari" href="{% url 'tauler_usuaris' %}">Cancel·lar</a>
+  </div>
+</form>
+
+{% if not nou and usuari.pk != user.pk %}
+<div class="caixa" style="margin-top:1.4rem;border-color:#e9b8b3">
+  <h2 style="margin-top:0">Esborrar l'usuari</h2>
+  <p style="margin-top:0">Normalment és millor <b>desactivar-lo</b> (casella «actiu» de dalt). Si l'esborreu, els seus lliuraments
+    i moviments d'estoc es conserven però ja no constarà qui els va fer.</p>
+  <form method="post" action="{% url 'tauler_usuari_esborrar' usuari.pk %}"
+        onsubmit="return confirm('Segur que voleu esborrar l\'usuari {{ usuari.username|escapejs }}? No es pot desfer.')">
+    {% csrf_token %}
+    <button class="boto perill" type="submit">Esborrar {{ usuari.username }}</button>
+  </form>
+</div>
+{% endif %}
+{{ plantilles|json_script:"plantilles-rols" }}
+<script>
+  (function () {
+    const plantilles = JSON.parse(document.getElementById("plantilles-rols").textContent);
+    const form = document.getElementById("form-usuari");
+    const caselles = () => form.querySelectorAll('input[name="permisos"]');
+    // Només un administrador pot fer administradors: per a la resta, l'opció queda desactivada
+    {% if not form.pot_fer_admins %}
+    const opAdmin = form.querySelector('input[name="rol"][value="administrador"]');
+    if (opAdmin && !opAdmin.checked) opAdmin.disabled = true;
+    {% endif %}
+    function mostra() {
+      const rol = (form.querySelector('input[name="rol"]:checked') || {}).value;
+      const admin = rol === "administrador";
+      document.getElementById("llista-permisos").hidden = admin;
+      document.getElementById("avis-admin").hidden = !admin;
+    }
+    form.querySelectorAll('input[name="rol"]').forEach(r => r.addEventListener("change", () => {
+      if (plantilles[r.value]) {
+        caselles().forEach(c => { c.checked = plantilles[r.value].includes(c.value); });
+      }
+      mostra();
+    }));
+    // Si es canvia un permís a mà, el rol continua sent el mateix (la plantilla és només el punt de partida)
+    form.querySelectorAll("[data-tots],[data-cap]").forEach(b => b.addEventListener("click", () => {
+      const area = b.dataset.tots || b.dataset.cap;
+      form.querySelectorAll(`[data-area="${area}"] input`).forEach(c => { c.checked = !!b.dataset.tots; });
+    }));
+    mostra();
+  })();
+</script>
+{% endblock %}

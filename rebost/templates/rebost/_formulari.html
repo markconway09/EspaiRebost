@@ -1,0 +1,28 @@
+{% if form.non_field_errors %}<ul class="missatges">{% for e in form.non_field_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% for titol, camps in seccions %}
+<fieldset class="caixa bloc-form">
+  <legend>{{ titol }}</legend>
+  <div class="camps">
+  {% for camp in camps %}
+    {% if camp.field.widget.attrs.role == "switch" %}
+    <div class="camp camp-interruptor{% if camp.errors %} amb-error{% endif %}">
+      <label class="interruptor">{{ camp }}<span class="pista" aria-hidden="true"></span>
+        <span><b>{{ camp.label|capfirst }}</b>{% if camp.help_text %}<span class="petit">{{ camp.help_text }}</span>{% endif %}</span></label>
+      {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+    </div>
+    {% else %}
+    <div class="camp{% if camp.widget_type == 'checkbox' %} camp-casella{% endif %}{% if camp.widget_type == 'textarea' %} camp-ample{% endif %}{% if camp.errors %} amb-error{% endif %}">
+      {% if camp.widget_type == 'checkbox' %}
+        <label>{{ camp }} {{ camp.label|capfirst }}</label>
+      {% else %}
+        <label for="{{ camp.id_for_label }}">{{ camp.label|capfirst }}</label>
+        {{ camp }}
+      {% endif %}
+      {% if camp.help_text %}<div class="petit">{{ camp.help_text }}</div>{% endif %}
+      {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  </div>
+</fieldset>
+{% endfor %}

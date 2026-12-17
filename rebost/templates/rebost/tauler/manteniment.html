@@ -1,0 +1,44 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Manteniment · Tauler{% endblock %}
+{% block tauler %}
+<h1>Manteniment</h1>
+
+<div class="dues-col">
+  <div class="caixa">
+    <h2>Base de dades</h2>
+    <dl class="dades">
+      <dt>Fitxer</dt><dd><code>{{ cami_bd }}</code></dd>
+      <dt>Mida</dt><dd>{{ mida_bd|filesizeformat }}</dd>
+      {% for nom, n in comptes %}<dt>{{ nom }}</dt><dd>{{ n }}</dd>{% endfor %}
+      <dt>Versions</dt><dd style="font-weight:400">{{ versions }}</dd>
+    </dl>
+  </div>
+
+  <div class="caixa">
+    <h2>Panell avançat</h2>
+    <p style="margin-top:0">El panell d'administració de Django permet editar directament qualsevol taula
+      (per exemple, els permisos detallats de cada rol). Feu-lo servir només si sabeu què feu.</p>
+    {% if user.is_superuser %}<a class="boto secundari" href="{% url 'admin:index' %}">{% include "rebost/_icona.html" with nom="admin" %} Obrir el panell avançat</a>
+    {% else %}<p class="sec" style="margin-bottom:0">Només per a administradors.</p>{% endif %}
+  </div>
+</div>
+
+<h2>Zona perillosa</h2>
+<div class="caixa" style="border-color:#e9b8b3">
+  <h3 style="margin-top:0">Buidar totes les dades</h3>
+  <p style="margin-top:0">Esborra <b>totes</b> les famílies, els lliuraments i els moviments d'estoc, i torna a carregar el catàleg inicial amb
+    l'estoc a 0. Es conserven els usuaris, la configuració, les categories, els trams de punts i aquest registre d'activitat.
+    Abans de buidar, es fa una còpia de seguretat automàticament.</p>
+  {% if pot_buidar %}
+  <form method="post" autocomplete="off"
+        onsubmit="return confirm('Segur que voleu esborrar TOTES les famílies, lliuraments i estoc?')">
+    {% csrf_token %}<input type="hidden" name="accio" value="buidar">
+    <label for="confirmacio">Per confirmar-ho, escriviu <b>{{ frase }}</b></label>
+    <input type="text" id="confirmacio" name="confirmacio" required autocapitalize="characters" style="max-width:240px">
+    <p style="margin-bottom:0"><button class="boto perill" type="submit">Buidar les dades</button></p>
+  </form>
+  {% else %}
+  <p class="sec" style="margin-bottom:0">Només un administrador pot buidar les dades.</p>
+  {% endif %}
+</div>
+{% endblock %}

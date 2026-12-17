@@ -1,0 +1,80 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Inici{% endblock %}
+{% block contingut %}
+{% if perms.rebost.add_lliurament %}
+<div class="caixa">
+  <h1>Obrir l'expedient d'un habitatge</h1>
+  <form method="get" class="fila" data-cerca-viva="#resultats-hab" data-enviar="normal" autocomplete="off">
+    <div style="flex:4 1 260px">
+      <label for="q">Escriviu el codi o el nom</label>
+      <input type="search" id="q" name="q" value="{{ q }}" autofocus placeholder="Ex.: 001 o Masnou">
+    </div>
+    <div style="flex:1 1 120px"><button class="boto gran" type="submit">Obrir</button></div>
+  </form>
+
+  <div id="resultats-hab">
+  {% if resultats is not None %}
+    {% if resultats %}
+    <div class="llista-hab">
+      {% for h in resultats %}
+      {% if h.actiu %}<a class="fila-hab" href="{% url 'botiga' h.pk %}">{% else %}<div class="fila-hab inactiu">{% endif %}
+        <span class="codi-hab">{{ h.codi }}</span>
+        <span class="nom-hab"><span><b>{{ h.nom_principal }}</b>{% if h.nom_suplent %}<span class="sec"> · {{ h.nom_suplent }}</span>{% endif %}</span>
+          <span class="sec">{{ h.persones_total }} persones{% for e in h.especificitats %} · {{ e }}{% endfor %}</span></span>
+        {% if h.actiu %}<span class="boto petit">Obrir →</span>{% else %}<span class="estat neutre">Inactiu</span>{% endif %}
+      {% if h.actiu %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="buit">No s'ha trobat cap habitatge amb «{{ q }}».</p>
+    {% endif %}
+  {% endif %}
+  </div>
+</div>
+
+{% if cites_avui is not None %}
+<div class="caixa" style="margin-top:1rem">
+  <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Famílies citades avui ({{ cites_avui|length }})</h2>
+    <a class="boto secundari petit" href="{% url 'calendari' %}">Calendari</a></div>
+  {% if cites_avui %}
+  <ul class="llista-cites dia">
+    {% for ct in cites_avui %}
+    <li class="{{ ct.estat }}">
+      <span class="quan"><b>{{ ct.data_hora|time:"H:i" }}</b></span>
+      <span class="qui"><b>{{ ct.habitatge.codi }}</b> · {{ ct.habitatge.nom_principal }}{% for e in ct.habitatge.especificitats %} <span class="sec">· {{ e }}</span>{% endfor %}</span>
+      <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% else %}neutre{% endif %}">{{ ct.get_estat_display }}</span>
+      <span class="accions-fila">{% if ct.estat == "programada" and ct.habitatge.actiu %}<a class="boto petit" href="{% url 'botiga' ct.habitatge_id %}">Atendre</a>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="sec" style="margin:0">No hi ha cap família citada avui.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if en_curs %}
+<h2>Cistelles en curs ({{ en_curs|length }})</h2>
+<div class="graella">
+  {% for l in en_curs %}
+  <a class="accio cistella-oberta" href="{% url 'botiga' l.habitatge_id %}">
+    <span class="sec" style="margin:0">#{{ l.pk }} · des de les {{ l.data_inici|time:"H:i" }}{% if l.voluntari %} · {{ l.voluntari }}{% endif %}</span>
+    {{ l.habitatge.codi }} · {{ l.habitatge.nom_principal }}
+    <span><b>{{ l.unitats|default:0 }}</b> unitats · <b>{{ l.punts|punts }}</b> punts</span>
+    <span class="boto petit" style="margin-top:.5rem;display:inline-block">Continuar →</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+<p class="petit">Lliuraments finalitzats avui: <b>{{ fets_avui }}</b>{% if perms.rebost.view_lliurament %} · <a href="{% url 'lliuraments' %}">Veure'ls tots</a>{% endif %}</p>
+{% endif %}
+
+<h2>Altres tasques</h2>
+<div class="graella">
+  {% if perms.rebost.view_cita %}<a class="accio" href="{% url 'calendari' %}">{% include "rebost/_icona.html" with nom="calendari" %}<span class="text-accio">Calendari<span>Les famílies que han de venir cada dia</span></span></a>{% endif %}
+  {% if perms.rebost.view_habitatge %}<a class="accio" href="{% url 'serveis' %}">{% include "rebost/_icona.html" with nom="habitatges" %}<span class="text-accio">Serveis Socials<span>Famílies, cites, punts i revisions</span></span></a>{% endif %}
+  {% if perms.rebost.view_lliurament %}<a class="accio" href="{% url 'lliuraments' %}">{% include "rebost/_icona.html" with nom="lliuraments" %}<span class="text-accio">Lliuraments<span>Tots els lliuraments, un per un</span></span></a>{% endif %}
+  {% if perms.rebost.add_movimentestoc %}<a class="accio" href="{% url 'entrada_estoc' %}">{% include "rebost/_icona.html" with nom="entrada" %}<span class="text-accio">Entrada d'estoc<span>Registrar productes que arriben o fer recompte</span></span></a>{% endif %}
+  {% if perms.rebost.view_producte %}<a class="accio" href="{% url 'estoc' %}">{% include "rebost/_icona.html" with nom="estoc" %}<span class="text-accio">Estoc<span>Què hi ha al magatzem i què s'acaba</span></span></a>{% endif %}
+  {% if perms.rebost.view_movimentestoc %}<a class="accio" href="{% url 'informes' %}">{% include "rebost/_icona.html" with nom="informes" %}<span class="text-accio">Informes<span>Què s'esgota, què no surt, què cal comprar</span></span></a>{% endif %}
+  {% if perms.rebost.imprimir_etiquetes %}<a class="accio" href="{% url 'etiquetes_productes' %}">{% include "rebost/_icona.html" with nom="etiqueta" %}<span class="text-accio">Etiquetes de producte<span>Etiquetes de prestatgeria per imprimir</span></span></a>{% endif %}
+</div>
+{% endblock %}

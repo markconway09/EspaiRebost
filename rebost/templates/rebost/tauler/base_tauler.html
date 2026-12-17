@@ -1,0 +1,31 @@
+{% extends "rebost/base.html" %}
+{% block classe_body %}amb-tauler{% endblock %}
+{% block contingut %}
+<div class="tauler">
+  <aside class="tauler-menu" aria-label="Seccions del tauler">
+    <div class="tauler-titol">{% include "rebost/_icona.html" with nom="tauler" %}<span>Tauler</span></div>
+    {% for grup, items in menu_tauler %}
+    <div class="tauler-grup">
+      <div class="tauler-grup-nom">{{ grup }}</div>
+      {% for nom, text, icona in items %}
+      <a href="{% url nom %}" class="{% if nom == actiu_tauler %}actiu{% endif %}"{% if nom == actiu_tauler %} aria-current="page"{% endif %}>{% include "rebost/_icona.html" with nom=icona %}<span>{{ text }}</span></a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    <div class="tauler-grup tauler-peu">
+      {% if user.is_superuser %}<a href="{% url 'admin:index' %}">{% include "rebost/_icona.html" with nom="admin" %}<span>Panell avançat</span></a>{% endif %}
+      <a href="{% url 'inici' %}">{% include "rebost/_icona.html" with nom="enrere" %}<span>Tornar a la tenda</span></a>
+    </div>
+  </aside>
+  <section class="tauler-contingut">
+    {% block tauler %}{% endblock %}
+  </section>
+</div>
+<script>
+  // En pantalles estretes el menú és una tira horitzontal: es mostra la pestanya activa
+  (function () {
+    const a = document.querySelector(".tauler-menu a.actiu");
+    if (a && window.matchMedia("(max-width: 860px)").matches) a.scrollIntoView({ inline: "center", block: "nearest" });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}{% if h.pk %}Editar {{ h.codi }}{% else %}Nou habitatge{% endif %}{% endblock %}
+{% block serveis %}
+<div class="molla">
+  <a href="{% url 'habitatges' %}">← Famílies</a>
+  {% if h.pk %} · <a href="{% url 'habitatge_detall' h.pk %}">{{ h.codi }} · {{ h.nom_principal }}</a>{% endif %}
+</div>
+<h1>{% if h.pk %}Editar l'expedient {{ h.codi }}{% else %}Nou habitatge{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% include "rebost/_formulari.html" %}
+  <div class="barra-accions">
+    <button class="boto" type="submit">Desar</button>
+    <a class="boto secundari" href="{% if h.pk %}{% url 'habitatge_detall' h.pk %}{% else %}{% url 'habitatges' %}{% endif %}">Cancel·lar</a>
+  </div>
+</form>
+{% endblock %}

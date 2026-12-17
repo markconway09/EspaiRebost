@@ -1,0 +1,21 @@
+# Passa les proves a cada canvi que es puja (sense construir res).
+name: Proves
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  proves:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py test rebost
+        env:
+          REBOST_DADES: ${{ runner.temp }}\dades_proves

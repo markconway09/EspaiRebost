@@ -1,0 +1,47 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% load rebost_extres %}
+{% block titol %}Còpies de seguretat · Tauler{% endblock %}
+{% block tauler %}
+<div class="capcalera">
+  <h1>Còpies de seguretat</h1>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accio" value="fer">
+    <button class="boto" type="submit">{% include "rebost/_icona.html" with nom="copia" %} Fer una còpia ara</button></form>
+</div>
+<p class="sec" style="margin-top:0">Una còpia és una foto de tota la base de dades (famílies, lliuraments, estoc, usuaris i configuració).
+  Es poden fer amb el programa en marxa. Es conserven les 30 més recents a <code>{{ carpeta }}</code>.</p>
+
+<div class="caixa avis-clau">
+  <b>Les còpies no porten la clau de xifratge.</b> Sense la clau, les dades de les famílies d'una còpia no es poden llegir.
+  Guardeu-ne una còpia a part, en un lloc segur: <a href="{% url 'tauler_xifratge' %}">Xifratge › Descarregar la clau</a>.
+</div>
+
+<h2>Còpies guardades {% if copies %}<span class="sec">({{ copies|length }} · {{ total|filesizeformat }})</span>{% endif %}</h2>
+<div class="taula-scroll"><table class="taula resp">
+  <tr class="cap"><th>Data</th><th>Fitxer</th><th class="num">Mida</th><th></th></tr>
+  {% for c in copies %}
+  <tr>
+    <td><b>{{ c.data|date:"j/n/Y H:i" }}</b> <span class="sec">· fa {{ c.data|timesince }}</span></td>
+    <td class="ample sec"><code>{{ c.nom }}</code></td>
+    <td class="num" data-label="Mida">{{ c.mida|filesizeformat }}</td>
+    <td class="accions-fila">
+      <a class="boto secundari petit" href="{% url 'tauler_copia_descarregar' c.nom %}">Descarregar</a>
+      <form method="post" action="{% url 'tauler_copia_esborrar' c.nom %}" onsubmit="return confirm('Esborrar la còpia {{ c.nom|escapejs }}?')">{% csrf_token %}
+        <button class="boto perill petit" type="submit">Esborrar</button></form>
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4" class="buit ample">Encara no hi ha cap còpia. Feu-ne una amb el botó de dalt.</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Com restaurar una còpia</h2>
+<div class="caixa">
+  <ol style="margin:0;padding-left:1.2rem">
+    <li>Atureu el programa.</li>
+    <li>Substituïu <code>dades/rebost.sqlite3</code> pel fitxer de la còpia (canvieu-li el nom a <code>rebost.sqlite3</code>).</li>
+    <li>Comproveu que a la carpeta <code>dades</code> hi ha la mateixa clau de xifratge (<code>clau_xifratge.key</code>) que quan es va fer la còpia.</li>
+    <li>Torneu a engegar el programa.</li>
+  </ol>
+  <p class="sec" style="margin-bottom:0">Per fer còpies automàtiques cada nit, vegeu el README (<code>python manage.py copia_seguretat</code>).</p>
+</div>
+{% endblock %}

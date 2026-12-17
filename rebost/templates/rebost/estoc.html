@@ -1,0 +1,154 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Estoc{% endblock %}
+{% block contingut %}
+<div class="capcalera">
+  <h1>Estoc</h1>
+  {% if pot_moure %}<a class="boto" href="{% url 'entrada_estoc' %}">Entrada amb lector</a>{% endif %}
+  {% if perms.rebost.add_producte %}<a class="boto secundari" id="enllac-nou" href="{% url 'producte_nou' %}">+ Nou producte</a>{% endif %}
+  <a class="boto secundari amaga-mobil" href="{% url 'exportar_estoc' %}">CSV</a>
+  <button class="boto secundari amaga-mobil" onclick="window.print()">Imprimir</button>
+</div>
+
+<div class="pestanyes" role="tablist" aria-label="Estat de l'estoc">
+  <button class="pestanya" role="tab" data-estat="" aria-selected="true"><span class="sec">Tots els productes</span><b>{{ total }}</b></button>
+  <button class="pestanya" role="tab" data-estat="esgotat" aria-selected="false"><span class="estat esgotat">✕ Esgotats</span><b>{{ comptes.esgotat|default:0 }}</b></button>
+  <button class="pestanya" role="tab" data-estat="baix" aria-selected="false"><span class="estat baix">▼ Sota el mínim</span><b>{{ comptes.baix|default:0 }}</b></button>
+  <button class="pestanya" role="tab" data-estat="ok" aria-selected="false"><span class="estat ok">✓ Correctes</span><b>{{ comptes.ok|default:0 }}</b></button>
+</div>
+
+<div class="filtres">
+  <input type="search" id="filtre-text" placeholder="Cercar producte o codi…" aria-label="Cercar producte">
+</div>
+<div class="xips" id="xips-cat">
+  <button class="xip" type="button" data-cat="" aria-pressed="true">Totes</button>
+  {% for c in categories %}
+  <button class="xip" type="button" data-cat="{{ c.codi }}" aria-pressed="false"><span class="punt" style="background:{{ c.color }}"></span>{{ c.codi }} · {{ c.nom }}</button>
+  {% endfor %}
+</div>
+
+<div class="taula-scroll"><table class="taula resp" id="taula-estoc">
+  <thead><tr><th>Producte</th><th style="min-width:170px">Nivell d'estoc</th><th>Estat</th>
+    <th class="num" title="Unitats lliurades els últims 30 dies">Sortides 30 d.</th><th class="num" title="Dies que durarà l'estoc al ritme actual">Durarà</th><th></th></tr></thead>
+  <tbody>
+  {% for f in files %}{% with p=f.p %}
+  <tr class="fila-prod" data-cat="{{ p.categoria.codi }}" data-estat="{{ f.estat }}"
+      data-text="{{ p.codi|lower }} {{ p.nom|lower }} {{ p.unitat|lower }}"
+      data-id="{{ p.pk }}" data-codi="{{ p.codi }}" data-nom="{{ p.nom }} · {{ p.unitat }}" data-estoc="{{ p.estoc }}">
+    <td class="ample"><a class="enllac principal" href="{% url 'producte_detall' p.pk %}">{{ p.nom }}</a><div class="sec">{{ p.unitat }} · {{ p.codi }} · {{ p.punts|punts }} punts</div></td>
+    <td class="ample">
+      <div class="nivell {{ f.estat }}"><i style="width:{{ f.percent }}%"></i>{% if f.percent_minim is not None %}<span class="minim" style="left:{{ f.percent_minim }}%" title="Mínim: {{ p.estoc_minim }}"></span>{% endif %}</div>
+      <div class="nivell-text"><span><b style="color:var(--tinta)">{{ p.estoc }}</b> unitats</span>{% if p.estoc_minim %}<span>mín. {{ p.estoc_minim }}</span>{% endif %}</div>
+    </td>
+    <td>{% if f.estat == "esgotat" %}<span class="estat esgotat">✕ Esgotat</span>{% elif f.estat == "baix" %}<span class="estat baix">▼ Baix</span>{% else %}<span class="estat ok">✓ Correcte</span>{% endif %}</td>
+    <td class="num amaga-mobil">{{ f.sortit }}</td>
+    <td class="num" data-label="Durarà" style="white-space:nowrap">{% if f.dies is not None %}{{ f.dies }} dies{% else %}<span class="sec">—</span>{% endif %}</td>
+    <td class="accions">
+      {% if pot_moure %}<div class="apilades">
+      <button class="boto petit" type="button" data-accio="entrada">+ Entrada</button>
+      <button class="boto secundari petit" type="button" data-accio="inventari">Recompte</button>
+      </div>{% endif %}
+    </td>
+  </tr>
+  {% endwith %}{% endfor %}
+  </tbody>
+</table></div>
+<p class="sec" id="comptador"></p>
+
+{% if pot_moure %}
+<dialog class="dialeg" id="dialeg">
+  <form method="post" action="{% url 'moviment_rapid' %}">
+    {% csrf_token %}
+    <input type="hidden" name="producte" id="d-producte">
+    <input type="hidden" name="mode" id="d-mode">
+    <input type="hidden" name="tornar" value="{{ request.get_full_path }}">
+    <h2 id="d-titol"></h2>
+    <p class="sec" id="d-nom" style="margin-top:-.4rem"></p>
+    <label for="d-quantitat" id="d-etiqueta"></label>
+    <input type="number" name="quantitat" id="d-quantitat" min="0" inputmode="numeric" required>
+    <div class="rapids" id="d-rapids">
+      <button type="button" data-n="1">+1</button><button type="button" data-n="6">+6</button>
+      <button type="button" data-n="12">+12</button><button type="button" data-n="24">+24</button>
+    </div>
+    <div id="d-origen-bloc">
+      <label for="d-origen">Origen</label>
+      <select name="origen" id="d-origen">
+        <option value="">—</option>
+        {% for v, nom in origens %}<option value="{{ v }}" {% if v == request.session.darrer_origen %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+      </select>
+    </div>
+    <label for="d-nota">Nota (opcional)</label>
+    <input type="text" name="nota" id="d-nota" maxlength="200" placeholder="Ex.: caducitat 12/2026">
+    <div class="previsio" id="d-previsio"></div>
+    <div class="fila" style="margin-top:.6rem">
+      <button class="boto" type="submit">Desar</button>
+      <button class="boto secundari" type="button" id="d-tancar">Cancel·lar</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const norm = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const files = [...document.querySelectorAll(".fila-prod")];
+  let estat = "", cat = "", text = "";
+  function filtra() {
+    let n = 0;
+    files.forEach(f => {
+      const ok = (!estat || f.dataset.estat === estat) && (!cat || f.dataset.cat === cat) &&
+                 (!text || norm(f.dataset.text).includes(text));
+      f.hidden = !ok;
+      if (ok) n++;
+    });
+    document.getElementById("comptador").textContent = `${n} productes`;
+  }
+  document.querySelectorAll(".pestanya").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".pestanya").forEach(x => x.setAttribute("aria-selected", x === b));
+    estat = b.dataset.estat; filtra();
+  }));
+  document.querySelectorAll("#xips-cat .xip").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#xips-cat .xip").forEach(x => x.setAttribute("aria-pressed", x === b));
+    cat = b.dataset.cat; filtra();
+    const nou = document.getElementById("enllac-nou");
+    if (nou) nou.href = "{% url 'producte_nou' %}" + (cat ? "?categoria=" + cat : "");
+  }));
+  document.getElementById("filtre-text").addEventListener("input", e => { text = norm(e.target.value.trim()); filtra(); });
+  filtra();
+
+  const d = document.getElementById("dialeg");
+  if (!d) return;
+  const q = document.getElementById("d-quantitat");
+  let estocActual = 0, mode = "entrada";
+  function previsio() {
+    const n = parseInt(q.value, 10);
+    const el = document.getElementById("d-previsio");
+    if (isNaN(n)) { el.textContent = `Estoc actual: ${estocActual}`; return; }
+    if (mode === "entrada") el.textContent = `Estoc: ${estocActual} → ${estocActual + n}`;
+    else el.textContent = `Estoc: ${estocActual} → ${n} (${n - estocActual >= 0 ? "+" : ""}${n - estocActual})`;
+  }
+  document.querySelectorAll("[data-accio]").forEach(b => b.addEventListener("click", () => {
+    const f = b.closest("tr");
+    mode = b.dataset.accio;
+    estocActual = parseInt(f.dataset.estoc, 10);
+    document.getElementById("d-producte").value = f.dataset.id;
+    document.getElementById("d-mode").value = mode;
+    document.getElementById("d-titol").textContent = mode === "entrada" ? "Entrada d'estoc" : "Recompte d'inventari";
+    document.getElementById("d-nom").textContent = `${f.dataset.codi} · ${f.dataset.nom}`;
+    document.getElementById("d-etiqueta").textContent = mode === "entrada" ? "Unitats que entren" : "Unitats que hi ha realment";
+    document.getElementById("d-rapids").hidden = mode !== "entrada";
+    document.getElementById("d-origen-bloc").hidden = mode !== "entrada";
+    q.value = mode === "entrada" ? "" : estocActual;
+    previsio();
+    d.showModal();
+    q.focus(); q.select();
+  }));
+  document.querySelectorAll("#d-rapids button").forEach(b => b.addEventListener("click", () => {
+    q.value = (parseInt(q.value, 10) || 0) + parseInt(b.dataset.n, 10); previsio();
+  }));
+  q.addEventListener("input", previsio);
+  document.getElementById("d-tancar").addEventListener("click", () => d.close());
+})();
+</script>
+{% endblock %}

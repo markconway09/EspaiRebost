@@ -1,0 +1,74 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Serveis Socials{% endblock %}
+{% block serveis %}
+<h1>Resum</h1>
+<p class="sec" style="margin-top:0">{{ config.nom_entitat }} · {% now "l j F Y" %}</p>
+
+<div class="xifres">
+  {% for nom, valor, sub, url in xifres %}
+  {% if url %}<a class="xifra enllac-xifra" href="{% url url %}">{% else %}<div class="xifra">{% endif %}
+    <div class="nom">{{ nom }}</div><div class="valor">{{ valor }}</div>{% if sub %}<div class="sub">{{ sub }}</div>{% endif %}
+  {% if url %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>
+
+<div class="col-gran">
+  <div class="pila">
+    {% if perms.rebost.view_cita %}
+    <div class="caixa">
+      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Propers 7 dies</h2>
+        <a class="boto secundari petit" href="{% url 'serveis_calendari' %}">Calendari</a></div>
+      {% if propers %}
+      <ul class="llista-cites">
+        {% regroup propers by data_hora.date as dies %}
+        {% for d in dies %}
+        <li class="cap-dia"><b>{% if d.grouper == avui %}Avui{% else %}{{ d.grouper|date:"l j/n" }}{% endif %}</b> <span class="sec">· {{ d.list|length }} famílies</span></li>
+        {% for ct in d.list %}
+        <li><span class="quan">{{ ct.data_hora|time:"H:i" }}</span>
+          <a class="qui" href="{% url 'habitatge_detall' ct.habitatge_id %}"><b>{{ ct.habitatge.codi }}</b> · {{ ct.habitatge.nom_principal }}</a>
+          <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% else %}neutre{% endif %}">{{ ct.get_estat_display }}</span></li>
+        {% endfor %}
+        {% endfor %}
+      </ul>
+      {% else %}<p class="buit" style="padding:1rem">Cap cita aquesta setmana.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if n_sense_cita %}
+    <div class="caixa">
+      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Sense cita aquest mes ({{ n_sense_cita }})</h2>
+        {% if perms.rebost.add_cita %}<a class="boto petit" href="{% url 'serveis_programar' %}">Programar-les</a>{% endif %}</div>
+      <p style="margin:0">{% for h in sense_cita %}<a class="xip" href="{% url 'habitatge_detall' h.pk %}#cites">{{ h.codi }} · {{ h.nom_principal }}</a> {% endfor %}{% if n_sense_cita > sense_cita|length %}<span class="sec">i {{ n_sense_cita|add:"-12" }} més</span>{% endif %}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="pila">
+    <div class="caixa">
+      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Revisions</h2>
+        <a class="boto secundari petit" href="{% url 'serveis_revisions' %}">Totes</a></div>
+      {% if revisions %}
+      <ul class="llista-cites">
+        {% for h in revisions %}
+        <li><a class="qui" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a>
+          <span class="estat {% if h.data_revisio < avui %}perill{% else %}avis{% endif %}">{{ h.data_revisio|date:"j/n/Y" }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p style="margin:0"><span class="estat ok">✓ Cap revisió pendent</span></p>{% endif %}
+    </div>
+
+    {% if perms.rebost.view_cita %}
+    <div class="caixa">
+      <h2>Assistència {{ assistencia.mes }}</h2>
+      {% if assistencia.percent is not None %}
+      <div class="xifres-punts">
+        <div><span class="sec">Han vingut</span><b>{{ assistencia.atesa }}</b></div>
+        <div><span class="sec">No han vingut</span><b>{{ assistencia.no }}</b></div>
+        <div><span class="sec">Assistència</span><b>{{ assistencia.percent }}%</b></div>
+      </div>
+      {% else %}<p class="sec" style="margin:0">Encara no hi ha dades.</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Calendari de cites{% endblock %}
+{% block serveis %}
+<div class="capcalera">
+  <h1>Calendari de cites</h1>
+  {% if perms.rebost.add_cita %}<a class="boto" href="{% url 'serveis_programar' %}?any={{ any }}&mes={{ mes }}">Programar {{ titol_mes|lower }}</a>{% endif %}
+</div>
+<p class="sec" style="margin-top:0">Toqueu un dia per veure qui ha de venir, canviar cites o afegir-ne.</p>
+{% include "rebost/_calendari.html" %}
+{% endblock %}

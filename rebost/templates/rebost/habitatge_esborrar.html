@@ -1,0 +1,32 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Esborrar {{ h.codi }}{% endblock %}
+{% block serveis %}
+<div class="molla"><a href="{% url 'habitatges' %}">← Famílies</a> · <a href="{% url 'habitatge_detall' h.pk %}">{{ h.codi }} · {{ h.nom_principal }}</a></div>
+<h1>Esborrar totes les dades de l'habitatge {{ h.codi }}</h1>
+
+<div class="caixa" style="border-color:#e9b8b3;max-width:720px">
+  <p style="margin-top:0"><b>Això no es pot desfer.</b> S'esborraran definitivament:</p>
+  <ul>
+    <li>l'expedient: noms ({{ h.nom_principal }}{% if h.nom_suplent %}, {{ h.nom_suplent }}{% endif %}), telèfon, persones,
+      especificitats, al·lèrgies, comentaris, punts i dates;</li>
+    <li>l'historial de canvis d'aquest expedient a l'administració;</li>
+    <li>qualsevol cistella que tingui oberta.</li>
+  </ul>
+  {% if n_lliu %}
+  <p>Els seus <b>{{ n_lliu }}</b> lliuraments es conservaran <b>anònims</b> (sense cap vincle amb la família),
+    perquè l'estoc i els informes continuïn quadrant.</p>
+  {% endif %}
+  <p class="sec">Si només ha deixat de venir, potser n'hi ha prou de marcar-lo com a <a href="{% url 'habitatge_editar' h.pk %}">inactiu</a>.
+    Recordeu que les còpies de seguretat anteriors encara contenen aquestes dades (xifrades).</p>
+
+  <form method="post" autocomplete="off">
+    {% csrf_token %}
+    <label for="confirmacio">Per confirmar-ho, escriviu el codi de l'expedient: <b>{{ h.codi }}</b></label>
+    <input type="text" id="confirmacio" name="confirmacio" required autocapitalize="characters" style="max-width:240px">
+    <div class="barra-accions">
+      <button class="boto perill" type="submit">Esborrar definitivament</button>
+      <a class="boto secundari" href="{% url 'habitatge_detall' h.pk %}">Cancel·lar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

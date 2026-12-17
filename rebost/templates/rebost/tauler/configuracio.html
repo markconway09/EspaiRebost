@@ -1,0 +1,67 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}{{ titol }} · Tauler{% endblock %}
+{% block tauler %}
+<h1>{{ titol }}</h1>
+{% if pagina == "general" %}<p class="sec" style="margin-top:0">Com es diu i com es veu el programa.</p>
+{% elif pagina == "tenda" %}<p class="sec" style="margin-top:0">Regles que s'apliquen a la tenda quan s'atén una família.</p>
+{% elif pagina == "families" %}<p class="sec" style="margin-top:0">Valors per a les famílies noves i punts suggerits segons la mida de l'habitatge.</p>
+{% elif pagina == "cataleg" %}<p class="sec" style="margin-top:0">Categories de la tenda, orígens de les entrades d'estoc i càlculs dels informes.
+  Els productes es gestionen a <a href="{% url 'estoc' %}">Estoc</a>.</p>{% endif %}
+
+{% if pagina == "cataleg" and categories is not None %}
+<section id="categories">
+  <div class="capcalera" style="margin-top:.6rem">
+    <h2 style="margin:0;margin-right:auto">Categories</h2>
+    {% if perms.rebost.add_categoria %}<a class="boto" href="{% url 'categoria_nova' %}">+ Nova categoria</a>{% endif %}
+  </div>
+  <p class="sec" style="margin-top:0">L'ordre és el dels botons de la tenda. Per esborrar una categoria amb productes, primer es passen a una altra.</p>
+  <div class="taula-scroll"><table class="taula resp">
+    <tr class="cap"><th>Codi</th><th>Nom</th><th>Exemples</th><th class="num">Productes</th><th class="num">Ordre</th><th></th></tr>
+    {% for c in categories %}
+    <tr class="clicable" onclick="location.href='{% url 'categoria_editar' c.pk %}'">
+      <td><span class="estat" style="background:{{ c.color }};color:#fff;font-weight:700">{{ c.codi }}</span></td>
+      <td class="ample"><a class="enllac principal" href="{% url 'categoria_editar' c.pk %}">{{ c.nom }}</a></td>
+      <td class="sec amaga-mobil">{{ c.descripcio }}</td>
+      <td class="num" data-label="Productes">{{ c.n }}</td>
+      <td class="num sec" data-label="Ordre">{{ c.ordre }}</td>
+      <td><a class="boto secundari petit" href="{% url 'categoria_editar' c.pk %}">Editar</a></td>
+    </tr>
+    {% empty %}<tr><td colspan="6" class="buit ample">No hi ha cap categoria.</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+{% if form %}
+<form method="post" novalidate{% if pagina == "cataleg" %} style="margin-top:1.2rem"{% endif %}>
+  {% csrf_token %}<input type="hidden" name="seccio" value="config">
+  {% include "rebost/_formulari.html" %}
+  <div class="barra-accions"><button class="boto" type="submit">Desar</button></div>
+</form>
+{% endif %}
+
+{% if trams is not None and pot_trams %}
+<section id="trams">
+  <h2 style="margin-top:1.4rem">Trams de punts</h2>
+  <p class="sec" style="margin-top:0">Punts que se suggereixen per període segons les persones de 4 anys o més de l'habitatge (adults, sèniors i nens; els infants no compten).
+    Només s'apliquen a les famílies que no tenen els punts posats a mà. Deixeu la fila buida del final per afegir-ne un.</p>
+  <form method="post" class="caixa" novalidate>
+    {% csrf_token %}<input type="hidden" name="seccio" value="trams">
+    {{ trams.management_form }}
+    {% if trams.non_form_errors %}<ul class="missatges">{% for e in trams.non_form_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <div class="taula-scroll"><table class="taula">
+      <tr class="cap"><th>Persones (de)</th><th>Persones (fins a)</th><th>Punts per període</th><th>Esborrar</th></tr>
+      {% for f in trams %}
+      <tr>{% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+        <td>{{ f.persones_min }}{% for e in f.persones_min.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+        <td>{{ f.persones_max }}{% for e in f.persones_max.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+        <td>{{ f.punts }}{% for e in f.punts.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+        <td>{% if f.instance.pk %}<label class="camp-casella">{{ f.DELETE }}</label>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <div class="barra-accions"><button class="boto" type="submit">Desar els trams</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

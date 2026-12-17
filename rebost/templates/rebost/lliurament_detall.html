@@ -1,0 +1,78 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Lliurament #{{ lliu.pk }}{% endblock %}
+{% block contingut %}
+<div class="molla no-imprimir"><a href="{% url 'lliuraments' %}">← Lliuraments</a> · {% if hab %}<a href="{% url 'habitatge_detall' hab.pk %}">{{ hab.codi }} · {{ hab.nom_principal }}</a>{% else %}<span class="sec">Habitatge esborrat</span>{% endif %}</div>
+
+{% if acabat_de_fer and lliu.estat == "finalitzat" and hab %}
+<div class="caixa no-imprimir" style="background:var(--verd-clar);border-color:var(--verd);margin-bottom:1rem">
+  <h2 style="margin:0">✅ Lliurament finalitzat</h2>
+  <p style="margin:.3rem 0 .8rem">Li queden <b>{{ hab.punts_disponibles|punts }}</b> punts aquest període.</p>
+  <a class="boto gran" href="{% url 'inici' %}">Següent habitatge</a>
+</div>
+{% endif %}
+
+<div class="capcalera">
+  <h1>Lliurament #{{ lliu.pk }} {% include "rebost/_estat_lliurament.html" with l=lliu %}</h1>
+  {% if lliu.estat == "obert" and hab and perms.rebost.add_lliurament %}<a class="boto" href="{% url 'botiga' hab.pk %}">Continuar a la tenda</a>{% endif %}
+  <button class="boto secundari" onclick="window.print()">Imprimir</button>
+  {% if lliu.estat != "anullat" and perms.rebost.change_lliurament %}
+  <form method="post" action="{% url 'lliurament_anullar' lliu.pk %}" class="no-imprimir"
+        onsubmit="return confirm('Segur que voleu anul·lar aquest lliurament?{% if lliu.estat == "finalitzat" %} Els productes tornaran a l\'estoc{% if hab %} i els punts a l\'habitatge{% endif %}.{% endif %}')">
+    {% csrf_token %}<button class="boto perill" type="submit">Anul·lar</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="col-gran">
+  <div class="caixa">
+    <h2>Productes</h2>
+    {% if per_categoria %}
+    <div class="taula-scroll"><table class="taula resp">
+      <tr class="cap"><th>Codi</th><th>Producte</th><th>Unitat</th><th class="num">Quantitat</th><th class="num">Punts/u.</th><th class="num">Punts</th></tr>
+      {% for g in per_categoria %}
+      <tr class="grup"><th colspan="6" style="background:var(--fons);color:var(--tinta)">{{ g.cat.codi }} · {{ g.cat.nom }}</th></tr>
+      {% for l in g.linies %}
+      <tr><td class="sec amaga-mobil">{{ l.producte.codi }}</td><td class="ample">{{ l.producte.nom }}<span class="nomes-mobil sec"> · {{ l.producte.unitat }} · {{ l.producte.codi }}</span></td><td class="sec amaga-mobil">{{ l.producte.unitat }}</td>
+          <td class="num" data-label="Quantitat"><b>{{ l.quantitat }}</b></td><td class="num sec amaga-mobil">{{ l.punts_unitat|punts }}</td><td class="num" data-label="Punts">{{ l.punts|punts }} <span class="nomes-mobil sec">({{ l.punts_unitat|punts }}/u.)</span></td></tr>
+      {% endfor %}
+      {% endfor %}
+      <tr class="total"><th colspan="3" class="ample">Total</th><th class="num">{{ unitats }} <span class="nomes-mobil">unitats</span></th><th class="amaga-mobil"></th><th class="num">{{ punts|punts }} <span class="nomes-mobil">punts</span></th></tr>
+    </table></div>
+    {% else %}<p class="buit">La cistella és buida.</p>{% endif %}
+  </div>
+
+  <div class="pila">
+    <div class="caixa">
+      <h2>Resum</h2>
+      <div class="xifres" style="grid-template-columns:1fr 1fr;margin-bottom:.6rem">
+        <div class="xifra"><div class="nom">Unitats</div><div class="valor">{{ unitats }}</div></div>
+        <div class="xifra"><div class="nom">Punts</div><div class="valor">{{ punts|punts }}</div></div>
+      </div>
+      <dl class="dades">
+        <dt>Habitatge</dt><dd>{% if hab %}<a href="{% url 'habitatge_detall' hab.pk %}">{{ hab.codi }} · {{ hab.nom_principal }}</a>{% else %}<span class="sec">Habitatge esborrat</span>{% endif %}</dd>
+        {% if hab %}<dt>Persones</dt><dd>{{ hab.adults }} A{% if hab.seniors %} · {{ hab.seniors }} S{% endif %} · {{ hab.nens }} N · {{ hab.infants }} I</dd>{% endif %}
+        <dt>Començat</dt><dd>{{ lliu.data_inici|date:"d/m/Y H:i" }}</dd>
+        <dt>Finalitzat</dt><dd>{{ lliu.data_finalitzacio|date:"d/m/Y H:i"|default:"—" }}</dd>
+        <dt>Voluntari</dt><dd>{{ lliu.voluntari|default:"—" }}</dd>
+      </dl>
+    </div>
+    {% if per_categoria %}
+    <div class="caixa">
+      <h2>Punts per categoria</h2>
+      <div class="barres">
+        {% for g in per_categoria %}
+        <div class="barra-fila" title="{{ g.cat.nom }}: {{ g.punts|punts }} punts ({{ g.percent }}%)">
+          <div class="et">{{ g.cat.codi }} · {{ g.cat.nom }}</div>
+          <div class="pista"><span class="carril"><i style="width:{{ g.percent }}%"></i></span><b style="flex-basis:3.5rem">{{ g.punts|punts }}</b></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="fila no-imprimir">
+      {% if anterior %}<a class="boto secundari petit" href="{% url 'lliurament_detall' anterior.pk %}">← Anterior d'aquest habitatge</a>{% endif %}
+      {% if seguent %}<a class="boto secundari petit" href="{% url 'lliurament_detall' seguent.pk %}">Següent →</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

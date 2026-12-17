@@ -1,0 +1,82 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Informes{% endblock %}
+{% block contingut %}
+<div class="capcalera">
+  <h1>Informes</h1>
+  <div class="segmentat" role="group" aria-label="Període">
+    {% for d, nom in periodes %}<a href="?dies={{ d }}" class="{% if d == dies %}actiu{% endif %}">{{ nom }}</a>{% endfor %}
+  </div>
+  <a class="boto secundari amaga-mobil" href="{% url 'exportar_lliuraments' %}">CSV lliuraments</a>
+  <button class="boto secundari amaga-mobil" onclick="window.print()">Imprimir</button>
+</div>
+
+<div class="xifres">
+  <div class="xifra"><div class="nom">Lliuraments</div><div class="valor">{{ num_lliuraments }}</div></div>
+  <div class="xifra"><div class="nom">Habitatges atesos</div><div class="valor">{{ num_habitatges }}</div></div>
+  <div class="xifra"><div class="nom">Persones ateses</div><div class="valor">{{ num_persones }}</div></div>
+  <div class="xifra"><div class="nom">Unitats lliurades</div><div class="valor">{{ unitats }}</div></div>
+  <div class="xifra"><div class="nom">Punts gastats</div><div class="valor">{{ punts|punts }}</div></div>
+</div>
+
+<div class="caixa" style="margin-bottom:1rem">
+  <h2>Lliuraments per {{ agrup }}</h2>
+  {% include "rebost/_grafic_columnes.html" with g=temps unitat="lliuraments" titol="Lliuraments al llarg del temps" %}
+</div>
+
+<div class="dues-col" style="margin-bottom:1rem">
+  <div class="caixa">
+    <h2>Unitats lliurades per categoria</h2>
+    {% include "rebost/_grafic_barres.html" with files=barres_cat unitat="unitats" %}
+  </div>
+  <div class="caixa">
+    <h2>Els 10 productes més lliurats</h2>
+    {% include "rebost/_grafic_barres.html" with files=barres_prod unitat="unitats" %}
+  </div>
+</div>
+
+<h2>Estat dels productes</h2>
+<div class="pestanyes" role="tablist">
+  {% for g in grups %}
+  <button class="pestanya" role="tab" id="pest-{{ g.id }}" aria-controls="panell-{{ g.id }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+    <span class="estat {{ g.to }}">{{ g.icona }} {{ g.titol }}</span><b>{{ g.files|length }}</b>
+  </button>
+  {% endfor %}
+</div>
+
+{% for g in grups %}
+<section class="panell caixa" id="panell-{{ g.id }}" role="tabpanel" aria-labelledby="pest-{{ g.id }}" {% if not forloop.first %}hidden{% endif %}>
+  <p class="sec" style="margin-top:0">{{ g.explicacio }}</p>
+  {% if g.files %}
+  <div class="taula-scroll"><table class="taula resp">
+    <tr class="cap"><th>Producte</th><th class="num">Estoc</th><th class="num">Entrades</th><th class="num">Sortides</th>
+        <th style="min-width:160px">Durarà (escala 0–60 dies)</th>{% if g.id == "comprar" %}<th class="num">Comprar</th>{% endif %}</tr>
+    {% for f in g.files %}
+    <tr>
+      <td class="ample"><a class="enllac principal" href="{% url 'producte_detall' f.p.pk %}">{{ f.p.nom }}</a> <span class="sec">· {{ f.p.unitat }} · {{ f.p.codi }}</span></td>
+      <td class="num" data-label="Estoc">{% if f.p.estoc <= 0 %}<span class="estat esgotat">✕ 0</span>{% else %}{{ f.p.estoc }}{% endif %}</td>
+      <td class="num" data-label="Entrades">{{ f.entrat }}</td>
+      <td class="num" data-label="Sortides">{{ f.sortit }}</td>
+      <td data-label="Durarà">{% if f.dies_estoc is not None %}
+        <div class="nivell {% if f.dies_estoc < 7 %}esgotat{% elif f.dies_estoc < 14 %}baix{% endif %}"><i style="width:{{ f.percent_dies }}%"></i></div>
+        <div class="nivell-text"><span>{{ f.dies_estoc }} dies</span></div>
+        {% else %}<span class="sec">Sense sortides</span>{% endif %}</td>
+      {% if g.id == "comprar" %}<td class="num" data-label="Cal comprar"><b>{{ f.suggerit }}</b></td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="buit">Cap producte en aquest grup. 👍</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll(".pestanya[aria-controls]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".pestanya[aria-controls]").forEach(x => {
+    const sel = x === b;
+    x.setAttribute("aria-selected", sel);
+    document.getElementById(x.getAttribute("aria-controls")).hidden = !sel;
+  });
+}));
+</script>
+{% endblock %}

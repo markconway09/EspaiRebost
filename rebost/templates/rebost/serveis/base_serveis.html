@@ -1,0 +1,31 @@
+{% extends "rebost/base.html" %}
+{% block classe_body %}amb-tauler amb-serveis{% endblock %}
+{% block contingut %}
+<div class="tauler">
+  <aside class="tauler-menu" aria-label="Seccions de Serveis Socials">
+    <div class="tauler-titol">{% include "rebost/_icona.html" with nom="habitatges" %}<span>Serveis Socials</span></div>
+    {% for grup, items in menu_serveis %}
+    <div class="tauler-grup">
+      <div class="tauler-grup-nom">{{ grup }}</div>
+      {% for m in items %}
+      <a href="{% url m.url %}" class="{% if m.actiu %}actiu{% endif %}"{% if m.actiu %} aria-current="page"{% endif %}>{% include "rebost/_icona.html" with nom=m.icona %}<span>{{ m.text }}</span></a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    {% if perms.rebost.add_lliurament %}
+    <div class="tauler-grup tauler-peu">
+      <a href="{% url 'inici' %}">{% include "rebost/_icona.html" with nom="enrere" %}<span>Anar a la tenda</span></a>
+    </div>
+    {% endif %}
+  </aside>
+  <section class="tauler-contingut">
+    {% block serveis %}{% endblock %}
+  </section>
+</div>
+<script>
+  (function () {
+    const a = document.querySelector(".tauler-menu a.actiu");
+    if (a && window.matchMedia("(max-width: 860px)").matches) a.scrollIntoView({ inline: "center", block: "nearest" });
+  })();
+</script>
+{% endblock %}

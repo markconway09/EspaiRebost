@@ -1,0 +1,19 @@
+{# Barres horitzontals d'una sola sèrie. Paràmetres: files (etiqueta, valor, extra, percent), unitat #}
+{% if files %}
+<div class="barres">
+  {% for f in files %}
+  <div class="barra-fila" title="{{ f.etiqueta }}: {{ f.valor }} {{ unitat }}{% if f.extra %} · {{ f.extra }}{% endif %}">
+    <div class="et">{{ f.etiqueta }}</div>
+    <div class="pista"><span class="carril"><i style="width:{{ f.percent|stringformat:'s' }}%"></i></span><b>{{ f.valor }}{% if f.extra %} <small>· {{ f.extra }}</small>{% endif %}</b></div>
+  </div>
+  {% endfor %}
+</div>
+<details class="taula-dades">
+  <summary>Veure les dades en taula</summary>
+  <table><tr><th></th><th class="num">{{ unitat|capfirst }}</th><th></th></tr>
+    {% for f in files %}<tr><td>{{ f.etiqueta }}</td><td class="num">{{ f.valor }}</td><td class="sec">{{ f.extra }}</td></tr>{% endfor %}
+  </table>
+</details>
+{% else %}
+<p class="buit">Encara no hi ha dades en aquest període.</p>
+{% endif %}

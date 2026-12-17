@@ -1,0 +1,61 @@
+{% extends "rebost/tauler/base_tauler.html" %}
+{% block titol %}Tauler{% endblock %}
+{% block tauler %}
+<h1>Resum</h1>
+<p class="sec" style="margin-top:0">{{ config.nom_programa }} · {{ config.nom_entitat }} · {% now "l j F Y" %}</p>
+
+<div class="xifres">
+  {% for nom, valor, sub, url in xifres %}
+  {% if url %}<a class="xifra enllac-xifra" href="{% url url %}">{% else %}<div class="xifra">{% endif %}
+    <div class="nom">{{ nom }}</div><div class="valor">{{ valor }}</div>{% if sub %}<div class="sub">{{ sub }}</div>{% endif %}
+  {% if url %}</a>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>
+
+<div class="col-gran">
+  <div class="pila">
+    <div class="caixa">
+      <h2>Avisos</h2>
+      {% if avisos %}
+      <ul class="llista-avisos">
+        {% for to, text, url, boto in avisos %}
+        <li><span class="estat {{ to }}">{% if to == "perill" %}⚠{% else %}!{% endif %}</span><span class="text-avis">{{ text }}</span>
+          <a class="boto secundari petit" href="{% url url %}">{{ boto }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="margin:0"><span class="estat ok">✓ Tot en ordre</span></p>
+      {% endif %}
+    </div>
+
+    {% if activitat is not None %}
+    <div class="caixa">
+      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Activitat recent</h2>
+        <a class="boto secundari petit" href="{% url 'tauler_activitat' %}">Veure-ho tot</a></div>
+      {% include "rebost/tauler/_activitat.html" with files=activitat %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="pila">
+    {% if pot_admin %}
+    <div class="caixa">
+      <h2>Còpia de seguretat</h2>
+      {% if darrera_copia %}
+      <p style="margin-top:0">Darrera: <b>{{ darrera_copia.data|date:"j/n/Y H:i" }}</b><br><span class="sec">fa {{ darrera_copia.data|timesince }}</span></p>
+      {% else %}<p style="margin-top:0">Encara no se n'ha fet cap.</p>{% endif %}
+      <form method="post" action="{% url 'tauler_copies' %}">{% csrf_token %}<input type="hidden" name="accio" value="fer">
+        <button class="boto" type="submit" style="width:100%">Fer una còpia ara</button></form>
+    </div>
+    {% endif %}
+    <div class="caixa">
+      <h2>Accessos ràpids</h2>
+      <div class="accessos">
+        {% for grup, items in menu_tauler %}{% for nom, text, icona in items %}{% if nom != "tauler" %}
+        <a href="{% url nom %}">{% include "rebost/_icona.html" with nom=icona %}<span>{{ text }}</span></a>
+        {% endif %}{% endfor %}{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Calendari{% endblock %}
+{% block contingut %}
+<div class="capcalera">
+  <h1>Calendari de famílies</h1>
+</div>
+<p class="sec" style="margin-top:0">Les famílies que han de venir cada dia. Toqueu un dia per veure la llista{% if perms.rebost.add_lliurament %} i atendre-les a la tenda{% endif %}.</p>
+{% include "rebost/_calendari.html" %}
+{% endblock %}

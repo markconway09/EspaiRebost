@@ -1,0 +1,271 @@
+{# Calendari del mes i llista del dia triat. Variables: setmanes, dia, hores_dia, recompte_dia, mode ("serveis" o "tenda"), url_calendari… #}
+<div class="cap-calendari">
+  <a class="boto secundari petit" href="{{ url_calendari }}?any={{ ant.0 }}&mes={{ ant.1 }}" aria-label="Mes anterior">←</a>
+  <h2>{{ titol_mes }}</h2>
+  <a class="boto secundari petit" href="{{ url_calendari }}?any={{ seg.0 }}&mes={{ seg.1 }}" aria-label="Mes següent">→</a>
+  <a class="boto secundari petit" href="{{ url_calendari }}">Avui</a>
+  <span class="sec resum-cal">{{ resum_mes.total }} cites{% if resum_mes.ateses %} · {{ resum_mes.ateses }} ateses{% endif %}{% if resum_mes.no %} · {{ resum_mes.no }} no presentades{% endif %}</span>
+</div>
+
+<div class="calendari" role="grid" aria-label="{{ titol_mes }}">
+  {% for nom, curt in noms_dies %}<div class="cal-cap" role="columnheader"><span class="llarg">{{ nom }}</span><abbr class="curt" title="{{ nom }}">{{ curt }}</abbr></div>{% endfor %}
+  {% for setmana in setmanes %}{% for d in setmana %}
+  <a role="gridcell" href="{{ url_calendari }}?any={{ any }}&mes={{ mes }}&dia={{ d.data|date:'Y-m-d' }}#dia"
+     class="cal-dia{% if not d.del_mes %} fora{% endif %}{% if d.avui %} avui{% endif %}{% if d.data == dia %} triat{% endif %}{% if d.atencio %} obert{% endif %}{% if d.passat %} passat{% endif %}{% if d.n %} amb-cites{% endif %}"
+     aria-label="{{ d.data|date:'j F' }}: {{ d.n }} famílies">
+    <span class="num-dia">{{ d.data.day }}</span>
+    {% if d.n %}<span class="comptador-cal" title="{{ d.n }} famílies">{{ d.n }}</span>{% endif %}
+    {% if d.n %}
+    <span class="cites-dia">
+      {% for g in d.hores|slice:":3" %}<span class="ct-hora"><span>{{ g.hora|time:"H:i" }}</span><b>{{ g.n }}</b></span>{% endfor %}
+      {% if d.hores|length > 3 %}<span class="ct mes">+{{ d.hores|length|add:"-3" }} hores</span>{% endif %}
+    </span>
+    <span class="progres-dia" aria-hidden="true">
+      {% if d.recompte.ateses %}<i class="atesa" style="flex:{{ d.recompte.ateses }}"></i>{% endif %}
+      {% if d.recompte.no %}<i class="no_presentada" style="flex:{{ d.recompte.no }}"></i>{% endif %}
+      {% if d.recompte.programades %}<i class="programada" style="flex:{{ d.recompte.programades }}"></i>{% endif %}
+    </span>
+    {% endif %}
+  </a>
+  {% endfor %}{% endfor %}
+</div>
+<p class="petit llegenda-cal"><span class="mostra obert"></span> Dia d'atenció
+  <span class="mostra-barra atesa"></span> Ateses <span class="mostra-barra no_presentada"></span> No presentades
+  <span class="mostra-barra programada"></span> Pendents</p>
+
+{% if dia %}
+<section class="caixa dia-triat" id="dia">
+  <div class="cap-dia-triat">
+    <div>
+      <h2>{{ nom_dia }} {{ dia|date:"j F Y" }}</h2>
+      {% if recompte_dia.total %}
+      <div class="xifres-dia">
+        <span class="estat neutre"><b>{{ recompte_dia.total }}</b> famílies</span>
+        {% if recompte_dia.ateses %}<span class="estat ok">{{ recompte_dia.ateses }} ateses</span>{% endif %}
+        {% if recompte_dia.no %}<span class="estat perill">{{ recompte_dia.no }} no presentades</span>{% endif %}
+        {% if recompte_dia.programades %}<span class="estat info">{{ recompte_dia.programades }} pendents</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% if not es_dia_atencio %}<span class="estat avis">No és dia d'atenció</span>{% endif %}
+    {% if mode == "serveis" and perms.rebost.add_cita %}<a class="boto petit" href="#afegir-families">+ Afegir famílies</a>{% endif %}
+  </div>
+
+  <div class="dia-graella{% if mode == 'serveis' and perms.rebost.add_cita %} amb-form{% endif %}">
+    <div class="dia-llista">
+    {% if hores_dia %}
+      {% for g in hores_dia %}
+      <div class="grup-hora">
+        <div class="cap-hora"><b>{{ g.hora|time:"H:i" }}</b><span class="sec">{{ g.n }} famíli{{ g.n|pluralize:"a,es" }}</span></div>
+        <ul class="llista-cites dia">
+          {% for ct in g.cites %}
+          <li class="{{ ct.estat }}">
+            <span class="qui"><b class="codi-hab">{{ ct.habitatge.codi }}</b> {{ ct.habitatge.nom_principal }}
+              <span class="sec detalls">{{ ct.habitatge.persones_total }} pers.{% for e in ct.habitatge.especificitats %} · {{ e }}{% endfor %}{% if ct.nota %} · <i>{{ ct.nota }}</i>{% endif %}</span></span>
+            <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% elif ct.estat == 'programada' %}info{% else %}neutre{% endif %}">{% if ct.estat == 'programada' %}Pendent{% else %}{{ ct.get_estat_display }}{% endif %}</span>
+            <span class="accions-fila">
+              {% if mode == "tenda" %}
+                {% if ct.estat == "programada" and perms.rebost.add_lliurament and ct.habitatge.actiu %}<a class="boto petit" href="{% url 'botiga' ct.habitatge_id %}">Atendre</a>{% endif %}
+                {% if perms.rebost.marcar_cites %}
+                  {% if ct.estat == "programada" %}
+                  <form method="post" action="{% url 'cita_marcar' ct.pk %}">{% csrf_token %}<input type="hidden" name="estat" value="no_presentada">
+                    <input type="hidden" name="tornar" value="{{ request.get_full_path }}"><button class="boto secundari petit" type="submit">No s'ha presentat</button></form>
+                  {% elif ct.estat == "no_presentada" %}
+                  <form method="post" action="{% url 'cita_marcar' ct.pk %}">{% csrf_token %}<input type="hidden" name="estat" value="programada">
+                    <input type="hidden" name="tornar" value="{{ request.get_full_path }}"><button class="boto secundari petit" type="submit">Desfer</button></form>
+                  {% endif %}
+                {% endif %}
+              {% else %}
+                <a class="boto secundari petit" href="{% url 'habitatge_detall' ct.habitatge_id %}">Fitxa</a>
+                {% if perms.rebost.change_cita %}<a class="boto secundari petit" href="{% url 'cita_editar' ct.pk %}?tornar={{ request.get_full_path|urlencode }}">Canviar</a>{% endif %}
+                {% if perms.rebost.delete_cita %}<form method="post" action="{% url 'cita_esborrar' ct.pk %}" onsubmit="return confirm('Treure la cita de {{ ct.habitatge.codi }}?')">{% csrf_token %}
+                  <input type="hidden" name="tornar" value="{{ request.get_full_path }}"><button class="boto perill petit" type="submit">Treure</button></form>{% endif %}
+              {% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="buit">Cap família citada aquest dia.</p>
+    {% endif %}
+    </div>
+
+    {% if mode == "serveis" and perms.rebost.add_cita %}
+    <form method="post" action="{% url 'cita_nova' %}" class="form-cites afegir-dia" id="afegir-families" autocomplete="off">
+      {% csrf_token %}<input type="hidden" name="data" value="{{ dia|date:'Y-m-d' }}">
+      <input type="hidden" name="tornar" value="{{ request.get_full_path }}#dia">
+      <h3>Afegir famílies aquest dia</h3>
+      <p class="petit" style="margin-top:0">A cada hora s'hi poden posar totes les famílies que calgui.</p>
+
+      <div class="camp">
+        <label for="cita-hora">Hora</label>
+        {% if franges_dia %}
+        <select id="cita-hora" name="hora">
+          {% for f in franges_dia %}<option value="{{ f.hora|time:'H:i' }}">{{ f.hora|time:"H:i" }}{% if f.n %} · ja hi ha {{ f.n }} famíli{{ f.n|pluralize:"a,es" }}{% endif %}</option>{% endfor %}
+          <option value="">Una altra hora…</option>
+        </select>
+        <input type="time" id="cita-hora-lliure" step="300" value="{{ config.hora_obertura|time:'H:i' }}" hidden aria-label="Una altra hora">
+        {% else %}
+        <input type="time" id="cita-hora" name="hora" value="{{ config.hora_obertura|time:'H:i' }}" step="300" required>
+        {% endif %}
+      </div>
+
+      <div class="camp triador">
+        <label for="cita-cerca">Famílies</label>
+        <div class="xips-triats" id="cita-triades" aria-live="polite"></div>
+        <input type="search" id="cita-cerca" name="codi" placeholder="Codi o nom: 001, Garcia…" enterkeyhint="done"
+               aria-describedby="cita-ajuda" aria-controls="cita-suggeriments">
+        <div class="suggeriments" id="cita-suggeriments" role="listbox" hidden></div>
+        <div class="petit" id="cita-ajuda">Escriviu i toqueu la família per afegir-la. En podeu afegir tantes com vulgueu.</div>
+      </div>
+
+      <div class="camp">
+        <label for="cita-nota">Nota (opcional, per a totes)</label>
+        <input type="text" id="cita-nota" name="nota" maxlength="300">
+      </div>
+
+      <button class="boto ample" type="submit" id="cita-enviar">Afegir les famílies</button>
+      {{ families_triar|json_script:"families-triar" }}
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% if mode == "serveis" and perms.rebost.add_cita %}
+<script>
+(function () {
+  "use strict";
+  const form = document.getElementById("afegir-families");
+  const dadesEl = document.getElementById("families-triar");
+  if (!form || !dadesEl) return;
+  const families = JSON.parse(dadesEl.textContent) || [];
+  const norm = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  families.forEach(f => { f._t = norm(`${f.codi} ${f.nom}`); });
+
+  const cerca = document.getElementById("cita-cerca");
+  const llista = document.getElementById("cita-suggeriments");
+  const triades = document.getElementById("cita-triades");
+  const enviar = document.getElementById("cita-enviar");
+  const hora = document.getElementById("cita-hora");
+  const horaLliure = document.getElementById("cita-hora-lliure");
+  const triats = new Map();
+  let actiu = 0;
+
+  // Hora: «Una altra hora…» mostra un camp d'hora lliure
+  if (hora && horaLliure) {
+    const canvi = () => {
+      const lliure = hora.value === "";
+      horaLliure.hidden = !lliure;
+      horaLliure.name = lliure ? "hora" : "";
+      hora.name = lliure ? "" : "hora";
+      horaLliure.required = lliure;
+      pintaBoto();
+    };
+    hora.addEventListener("change", canvi);
+    horaLliure.addEventListener("input", pintaBoto);
+  }
+  const horaTriada = () => (hora && hora.value) || (horaLliure && horaLliure.value) || "";
+
+  function pintaBoto() {
+    const n = triats.size;
+    enviar.disabled = n === 0;
+    const h = horaTriada();
+    enviar.textContent = n === 0 ? "Trieu almenys una família"
+      : `Afegir ${n === 1 ? "1 família" : n + " famílies"}${h ? " a les " + h : ""}`;
+  }
+
+  function resultats() {
+    const paraules = norm(cerca.value).split(/\s+/).filter(Boolean);
+    if (!paraules.length) return [];
+    return families
+      .filter(f => !triats.has(f.id) && paraules.every(w => f._t.includes(w)))
+      .sort((a, b) => (norm(b.codi).startsWith(paraules[0]) - norm(a.codi).startsWith(paraules[0]))
+                      || a.aquest_dia - b.aquest_dia || a.codi.localeCompare(b.codi))
+      .slice(0, 8);
+  }
+
+  function pintaSuggeriments() {
+    const r = resultats();
+    llista.innerHTML = "";
+    llista.hidden = !cerca.value.trim();
+    if (!cerca.value.trim()) return;
+    if (!r.length) {
+      const p = document.createElement("div");
+      p.className = "sense-resultats";
+      p.textContent = "Cap família activa coincideix.";
+      llista.appendChild(p);
+      return;
+    }
+    actiu = Math.min(actiu, r.length - 1);
+    r.forEach((f, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.className = "suggeriment" + (i === actiu ? " actiu" : "");
+      b.disabled = f.aquest_dia;
+      b.innerHTML = '<b class="codi-hab"></b><span class="nom"></span><span class="sec"></span>';
+      b.querySelector("b").textContent = f.codi;
+      b.querySelector(".nom").textContent = f.nom;
+      b.querySelector(".sec").textContent = f.aquest_dia ? "ja té cita aquest dia"
+        : f.cita_mes ? `⚠ ja té cita el ${f.cita_mes}` : `${f.persones} pers.`;
+      b.addEventListener("click", () => tria(f));
+      llista.appendChild(b);
+    });
+  }
+
+  function pintaTriats() {
+    triades.innerHTML = "";
+    triats.forEach(f => {
+      const x = document.createElement("span");
+      x.className = "xip-familia" + (f.cita_mes ? " amb-avis" : "");
+      x.innerHTML = '<input type="hidden" name="habitatge"><b class="codi-hab"></b> <span></span><button type="button" aria-label="Treure">✕</button>';
+      x.querySelector("input").value = f.id;
+      x.querySelector("b").textContent = f.codi;
+      x.querySelector("span").textContent = f.nom + (f.cita_mes ? ` (ja té cita el ${f.cita_mes})` : "");
+      x.querySelector("button").addEventListener("click", () => { triats.delete(f.id); pintaTriats(); cerca.focus(); });
+      triades.appendChild(x);
+    });
+    pintaBoto();
+  }
+
+  function tria(f) {
+    if (f.aquest_dia) return;
+    triats.set(f.id, f);
+    cerca.value = "";
+    actiu = 0;
+    pintaSuggeriments();
+    pintaTriats();
+    cerca.focus();
+  }
+
+  cerca.addEventListener("input", () => { actiu = 0; pintaSuggeriments(); });
+  cerca.addEventListener("keydown", e => {
+    const r = resultats();
+    if (e.key === "ArrowDown") { e.preventDefault(); actiu = Math.min(actiu + 1, r.length - 1); pintaSuggeriments(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); actiu = Math.max(actiu - 1, 0); pintaSuggeriments(); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      const exacte = families.find(f => norm(f.codi) === norm(cerca.value.trim()) && !triats.has(f.id));
+      const f = exacte || r[actiu];
+      if (f && !f.aquest_dia) tria(f);
+    } else if (e.key === "Escape") { cerca.value = ""; pintaSuggeriments(); }
+  });
+
+  form.addEventListener("submit", e => {
+    // Si s'ha escrit un codi exacte sense tocar-lo, s'afegeix
+    const text = cerca.value.trim();
+    if (text) {
+      const f = families.find(x => norm(x.codi) === norm(text));
+      if (f && !f.aquest_dia) { triats.set(f.id, f); cerca.value = ""; pintaTriats(); }
+      else if (f) { cerca.value = ""; }
+      // si no coincideix amb cap codi, s'envia tal qual i el servidor avisa que no l'ha trobat
+    }
+    if (!triats.size && !cerca.value.trim()) { e.preventDefault(); cerca.focus(); }
+  });
+
+  pintaBoto();
+})();
+</script>
+{% endif %}
+{% endif %}

@@ -1,0 +1,11 @@
+<ul class="llista-activitat">
+  {% for a in files %}
+  <li>
+    <span class="quan" title="{{ a.data|date:'j/n/Y H:i' }}">{{ a.data|date:"j/n/y H:i" }}</span>
+    <span class="estat neutre">{{ a.get_tipus_display }}</span>
+    <span class="que"><b>{{ a.nom_usuari|default:"—" }}</b> · {% if a.enllac %}<a href="{{ a.enllac }}">{{ a.descripcio }}</a>{% else %}{{ a.descripcio }}{% endif %}</span>
+  </li>
+  {% empty %}
+  <li class="buit">Encara no hi ha activitat registrada.</li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,130 @@
+{% extends "rebost/base.html" %}
+{% block titol %}{% if p.pk %}Editar {{ p.codi }}{% else %}Nou producte{% endif %}{% endblock %}
+{% block contingut %}
+<div class="molla"><a href="{% url 'estoc' %}">← Estoc</a>{% if p.pk %} · <a href="{% url 'producte_detall' p.pk %}">{{ p.codi }} · {{ p.nom }}</a>{% endif %}</div>
+<div class="capcalera">
+  <h1>{% if p.pk %}Editar {{ p.codi }} · {{ p.nom }}{% else %}Nou producte{% endif %}</h1>
+</div>
+
+{% if nou %}
+<div class="caixa" style="margin-bottom:1rem">
+  {% if basat_en %}
+  <p style="margin:0">Nova mida de <b>{{ basat_en.nom }}</b> ({{ basat_en.unitat }} · {{ basat_en.codi }}). S'han copiat les dades: completeu el codi i la unitat.
+    <a href="{% url 'producte_nou' %}">Començar de zero</a></p>
+  {% else %}
+  <label for="basat-en" style="margin-top:0">És una altra mida d'un producte que ja existeix? <span class="sec">(opcional)</span></label>
+  <select id="basat-en" onchange="if (this.value) location.href='?basat_en=' + this.value">
+    <option value="">— No, és un producte nou —</option>
+    {% regroup productes_base by categoria as grups %}
+    {% for g in grups %}<optgroup label="{{ g.grouper.codi }} · {{ g.grouper.nom }}">
+      {% for b in g.list %}<option value="{{ b.pk }}">{{ b.codi }} · {{ b.nom }} ({{ b.unitat }})</option>{% endfor %}
+    </optgroup>{% endfor %}
+  </select>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="col-gran">
+  <form method="post" novalidate id="form-producte">
+    {% csrf_token %}
+    {% include "rebost/_formulari.html" %}
+    {% if not nou %}<p class="sec">L'estoc no es canvia aquí: feu una entrada o un recompte des de la fitxa del producte.</p>{% endif %}
+    <div class="barra-accions">
+      <button class="boto" type="submit">{% if nou %}Crear producte{% else %}Desar{% endif %}</button>
+      {% if nou %}<button class="boto secundari" type="submit" name="i_un_altre" value="1">Crear i afegir-ne un altre</button>{% endif %}
+      <a class="boto secundari" href="{% if p.pk %}{% url 'producte_detall' p.pk %}{% else %}{% url 'estoc' %}{% endif %}">Cancel·lar</a>
+    </div>
+  </form>
+
+  <aside class="pila previsualitzacio">
+    <div class="caixa">
+      <h2>Com es veurà a la tenda</h2>
+      <div class="prod">
+        <div class="info-prod">
+          <div class="t"><span class="nom" id="pv-nom">Nom del producte</span><span class="unitat" id="pv-unitat"></span></div>
+          <div class="info"><span class="codi-prod" id="pv-codi">—</span> <span id="pv-meta"></span></div>
+          <div class="avisos" id="pv-avisos"></div>
+        </div>
+        <div class="comptador"><button type="button" disabled>−</button><output>0</output><button type="button" class="mes" disabled>+</button></div>
+      </div>
+      <p class="sec" id="pv-categoria" style="margin-bottom:0"></p>
+    </div>
+    <div class="caixa">
+      <h2>Màxim per període</h2>
+      <p class="sec" style="margin-top:0">Unitats que es podrà endur un habitatge per període:</p>
+      <table class="taula" id="pv-maxims">
+        <tr><th>Habitatge</th><th class="num">Màxim</th></tr>
+      </table>
+      <p class="sec" style="margin-bottom:0">Petit = fins a {{ config.llindar_tram }} persones{% if not config.infants_compten %} (sense comptar els infants){% endif %}. Es canvia a Configuració.</p>
+    </div>
+  </aside>
+</div>
+
+{{ suggeriments|json_script:"suggeriments" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const sug = JSON.parse(document.getElementById("suggeriments").textContent);
+  const $ = id => document.getElementById(id);
+  const cat = $("id_categoria"), codi = $("id_codi");
+  const nou = {{ nou|yesno:"true,false" }};
+  let darrerSuggeriment = null;
+
+  // Codi automàtic segons la categoria: es posa el següent codi lliure, tret que el codi
+  // escrit ja sigui d'aquesta categoria (p. ex. una mida nova com LE01.6)
+  function proposaCodi() {
+    const s = sug[cat.value];
+    if (!s || !nou) return;
+    const actual = codi.value.trim().toUpperCase();
+    if (!actual || actual === darrerSuggeriment || !actual.startsWith(s.codi)) {
+      codi.value = s.seguent;
+      darrerSuggeriment = s.seguent;
+      codi.classList.add("auto");
+      setTimeout(() => codi.classList.remove("auto"), 900);
+    }
+  }
+  cat.addEventListener("change", () => { proposaCodi(); pinta(); });
+  codi.addEventListener("input", () => { codi.value = codi.value.toUpperCase(); pinta(); });
+  if (nou && !codi.value) proposaCodi();
+  if (nou && codi.value.endsWith(".")) { codi.focus(); codi.setSelectionRange(codi.value.length, codi.value.length); }
+
+  // Previsualització
+  const camps = ["id_nom", "id_unitat", "id_punts", "id_max_petit", "id_max_gran",
+                 "id_conte_gluten", "id_conte_lactosa", "id_es_halal", "id_alergens"];
+  camps.forEach(id => { const c = $(id); if (c) c.addEventListener("input", pinta); if (c) c.addEventListener("change", pinta); });
+
+  function maxim(id) {
+    const v = $(id).value;
+    if (v === "") return "Sense límit";
+    return parseInt(v, 10) === 0 ? "No en pot agafar" : parseInt(v, 10);
+  }
+
+  function pinta() {
+    $("pv-nom").textContent = $("id_nom").value || "Nom del producte";
+    $("pv-unitat").textContent = $("id_unitat").value ? " · " + $("id_unitat").value : "";
+    $("pv-codi").textContent = codi.value || "—";
+    const meta = [`${String($("id_punts").value || 0).replace(".", ",")} punts`];
+    $("pv-meta").textContent = meta.join(" · ");
+    const av = $("pv-avisos"); av.innerHTML = "";
+    [["id_conte_gluten", "Gluten"], ["id_conte_lactosa", "Lactosa"]].forEach(([id, t]) => {
+      if ($(id).checked) { const s = document.createElement("span"); s.className = "estat avis"; s.textContent = t; av.appendChild(s); }
+    });
+    { const s = document.createElement("span"); const h = $("id_es_halal").checked;
+      s.className = h ? "estat ok" : "estat avis"; s.textContent = h ? "Halal" : "No halal"; av.appendChild(s); }
+    if ($("id_alergens").value) { const s = document.createElement("span"); s.className = "estat avis"; s.textContent = $("id_alergens").value; av.appendChild(s); }
+    const s = sug[cat.value];
+    $("pv-categoria").textContent = s ? `Categoria ${s.codi} · ${s.nom}` : "Trieu una categoria";
+    const t = $("pv-maxims");
+    t.querySelectorAll("tr.f").forEach(f => f.remove());
+    [["Petit", "id_max_petit"], ["Gran", "id_max_gran"]].forEach(([nom, id]) => {
+      const tr = document.createElement("tr"); tr.className = "f";
+      tr.innerHTML = `<td>${nom}</td><td class="num"><b>${maxim(id)}</b></td>`;
+      t.appendChild(tr);
+    });
+  }
+  pinta();
+})();
+</script>
+{% endblock %}

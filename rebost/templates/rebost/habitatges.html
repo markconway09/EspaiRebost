@@ -1,0 +1,59 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Famílies{% endblock %}
+{% block serveis %}
+<div class="capcalera">
+  <h1>Famílies</h1>
+  {% if perms.rebost.add_habitatge %}<a class="boto" href="{% url 'habitatge_nou' %}">+ Nou habitatge</a>{% endif %}
+  {% if perms.rebost.exportar_dades %}<a class="boto secundari amaga-mobil" href="{% url 'exportar_habitatges_xlsx' %}">Descarregar Excel</a>
+  <a class="boto secundari amaga-mobil" href="{% url 'exportar_habitatges' %}">CSV</a>{% endif %}
+</div>
+
+<div class="xifres">
+  <div class="xifra"><div class="nom">Famílies actives</div><div class="valor">{{ num_actius }}</div></div>
+  <div class="xifra"><div class="nom">Persones ateses</div><div class="valor">{{ num_persones }}</div></div>
+  <div class="xifra"><div class="nom">Revisions caducades</div><div class="valor">{{ num_caducades }}</div>
+    {% if num_caducades %}<div class="sub"><a href="?filtre=caducada">Veure-les</a></div>{% endif %}</div>
+</div>
+
+<form method="get" class="filtres" data-cerca-viva="#resultats" autocomplete="off">
+  <input type="hidden" name="estat" value="{{ estat }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Cercar per codi, nom o comentari…" aria-label="Cercar">
+  <select name="filtre" aria-label="Filtre">
+    {% for v, nom in filtres %}<option value="{{ v }}" {% if v == filtre %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+  </select>
+  <div class="segmentat" role="group" aria-label="Estat">
+    <button type="button" data-camp="estat" data-valor="actius" aria-pressed="{% if estat == 'actius' %}true{% else %}false{% endif %}">Actius</button>
+    <button type="button" data-camp="estat" data-valor="inactius" aria-pressed="{% if estat == 'inactius' %}true{% else %}false{% endif %}">Inactius</button>
+    <button type="button" data-camp="estat" data-valor="tots" aria-pressed="{% if estat == 'tots' %}true{% else %}false{% endif %}">Tots</button>
+  </div>
+</form>
+
+<div id="resultats">
+{% if files %}
+<div class="taula-scroll"><table class="taula resp">
+  <tr class="cap"><th>Codi</th><th>Habitatge</th><th>Persones</th><th>Especificitats</th><th style="min-width:180px">Punts del període</th><th>Revisió</th></tr>
+  {% for f in files %}{% with h=f.h %}
+  <tr class="clicable" onclick="location.href='{% url 'habitatge_detall' h.pk %}'">
+    <td class="principal amaga-mobil">{{ h.codi }}</td>
+    <td class="ample"><a class="enllac principal" href="{% url 'habitatge_detall' h.pk %}"><span class="nomes-mobil">{{ h.codi }} · </span>{{ h.nom_principal }}</a>
+        {% if h.nom_suplent %}<div class="sec">{{ h.nom_suplent }}</div>{% endif %}
+        <div class="sec">Darrera visita: {{ h.darrera_visita|date:"d/m/Y"|default:"cap" }}</div>
+        {% if not h.actiu %}<span class="estat neutre">Inactiu</span>{% endif %}</td>
+    <td data-label="Persones"><b>{{ h.persones_total }}</b><div class="sec" style="white-space:nowrap">{{ h.adults }}A{% if h.seniors %} · {{ h.seniors }}S{% endif %} · {{ h.nens }}N · {{ h.infants }}I</div></td>
+    <td data-label="Especificitats">{% for e in h.especificitats %}<span class="estat avis">{{ e }}</span> {% empty %}<span class="sec">—</span>{% endfor %}</td>
+    <td class="ample" data-label="Punts del període">
+      <div class="nivell punts"><i style="width:{{ f.percent }}%"></i></div>
+      <div class="nivell-text"><span>{{ f.disponibles|punts }} disponibles</span><span>de {{ h.punts_periode }}</span></div>
+    </td>
+    <td data-label="Revisió">{% if h.revisio_caducada %}<span class="estat perill">⚠ {{ h.data_revisio|date:"d/m/Y" }}</span>
+        {% elif f.revisio_aviat %}<span class="estat avis">⏳ {{ h.data_revisio|date:"d/m/Y" }}</span>
+        {% elif h.data_revisio %}<span class="sec">{{ h.data_revisio|date:"d/m/Y" }}</span>{% else %}<span class="sec">—</span>{% endif %}</td>
+  </tr>
+  {% endwith %}{% endfor %}
+</table></div>
+<p class="petit">{{ files|length }} habitatges</p>
+{% else %}
+<div class="caixa buit">No hi ha cap habitatge amb aquests filtres.</div>
+{% endif %}
+</div>
+{% endblock %}

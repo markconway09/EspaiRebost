@@ -1,0 +1,86 @@
+# Publica una versió nova quan es puja una etiqueta «v1.2.3»:
+#   1. comprova que l'etiqueta coincideix amb rebost/__init__.py
+#   2. passa les proves
+#   3. construeix l'exe (PyInstaller) i l'instal·lador (Inno Setup)
+#   4. (opcional) el signa amb un certificat de Windows, si n'hi ha
+#   5. el signa amb la clau de les actualitzacions (secret REBOST_CLAU_SIGNATURA)
+#   6. crea la «release» a GitHub amb l'instal·lador i la signatura
+name: Publicar versió
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: windows-latest
+    env:
+      TE_CERTIFICAT: ${{ secrets.CERTIFICAT_PFX_BASE64 != '' }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+
+      - name: Instal·lar dependències
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-construccio.txt
+
+      - name: Comprovar el número de versió
+        id: versio
+        run: |
+          $versio = python -c "from rebost import __version__; print(__version__)"
+          if ("v$versio" -ne "${{ github.ref_name }}") {
+            Write-Error "L'etiqueta ${{ github.ref_name }} no coincideix amb la versió del codi ($versio)."
+            exit 1
+          }
+          "versio=$versio" >> $env:GITHUB_OUTPUT
+
+      - name: Proves
+        run: python manage.py test rebost
+        env:
+          REBOST_DADES: ${{ runner.temp }}\dades_proves
+
+      - name: Instal·lar Inno Setup
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Construir l'exe i l'instal·lador
+        run: python escriptori/construir.py
+
+      - name: Signar amb el certificat de Windows (opcional)
+        env:
+          CERTIFICAT_PFX: ${{ secrets.CERTIFICAT_PFX_BASE64 }}
+          CERTIFICAT_CONTRASENYA: ${{ secrets.CERTIFICAT_CONTRASENYA }}
+        if: env.TE_CERTIFICAT == 'true'
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "certificat.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERTIFICAT_PFX))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /f $pfx /p $env:CERTIFICAT_CONTRASENYA /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist\EspaiRebost-Setup-${{ steps.versio.outputs.versio }}.exe"
+          Remove-Item $pfx
+
+      - name: Signar l'actualització
+        env:
+          REBOST_CLAU_SIGNATURA: ${{ secrets.REBOST_CLAU_SIGNATURA }}
+        run: python escriptori/signatura.py signa "dist\EspaiRebost-Setup-${{ steps.versio.outputs.versio }}.exe"
+
+      - name: Publicar a GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.versio.outputs.versio }}"
+          gh release create "${{ github.ref_name }}" `
+            "dist\EspaiRebost-Setup-$v.exe" "dist\EspaiRebost-Setup-$v.exe.sig" `
+            --title "Espai Rebost $v" --generate-notes

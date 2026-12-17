@@ -1,0 +1,4 @@
+cryptography==50.0.2
+Django==5.2.19
+waitress==3.0.2
+whitenoise==6.12.0

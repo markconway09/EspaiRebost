@@ -1,0 +1,100 @@
+{% extends "rebost/base.html" %}
+{% block titol %}{{ p.codi }} · {{ p.nom }}{% endblock %}
+{% block contingut %}
+<div class="molla"><a href="{% url 'estoc' %}">← Estoc</a> · {{ p.categoria.codi }} · {{ p.categoria.nom }}</div>
+<div class="capcalera">
+  <h1>{{ p.nom }} <span class="sec" style="font-weight:400">· {{ p.unitat }}</span></h1>
+  {% if perms.rebost.change_producte %}<a class="boto secundari" href="{% url 'producte_editar' p.pk %}">Editar producte</a>{% endif %}
+</div>
+
+<div class="xifres">
+  <div class="xifra"><div class="nom">Estoc actual</div><div class="valor">{{ p.estoc }}</div>
+    <div class="sub">{% if estat == "esgotat" %}<span class="estat esgotat">✕ Esgotat</span>{% elif estat == "baix" %}<span class="estat baix">▼ Sota el mínim ({{ p.estoc_minim }})</span>{% else %}<span class="estat ok">✓ Correcte</span>{% endif %}</div></div>
+  <div class="xifra"><div class="nom">Sortides 30 dies</div><div class="valor">{{ sortit }}</div></div>
+  <div class="xifra"><div class="nom">Durarà</div><div class="valor">{% if dies is not None %}{{ dies }}<small style="font-size:1rem"> dies</small>{% else %}—{% endif %}</div></div>
+  <div class="xifra"><div class="nom">Punts per unitat</div><div class="valor">{{ p.punts|punts }}</div>
+    <div class="sub">Màx. petit: {% include "rebost/_maxim.html" with m=p.max_petit %} · gran: {% include "rebost/_maxim.html" with m=p.max_gran %}</div></div>
+</div>
+
+<div class="col-gran">
+  <div class="pila">
+    <div class="caixa">
+      <h2>Unitats lliurades per dia</h2>
+      <p class="sec" style="margin-top:0">Últims 30 dies</p>
+      {% include "rebost/_grafic_columnes.html" with g=grafic unitat="unitats" titol="Unitats lliurades per dia, últims 30 dies" %}
+    </div>
+    <div class="caixa">
+      <h2>Historial de moviments</h2>
+      <div class="taula-scroll"><table class="taula resp">
+        <tr class="cap"><th>Data</th><th>Tipus</th><th class="num">Unitats</th><th>Detall</th><th>Usuari</th></tr>
+        {% for m in moviments %}
+        <tr>
+          <td>{{ m.data|date:"d/m/Y H:i" }}</td>
+          <td>{% if m.tipus == "entrada" %}<span class="estat ok">↓ Entrada</span>{% elif m.tipus == "sortida" %}<span class="estat neutre">↑ Sortida</span>{% else %}<span class="estat avis">⟳ Ajust</span>{% endif %}</td>
+          <td class="num" data-label="Unitats"><b>{% if m.quantitat > 0 %}+{% endif %}{{ m.quantitat }}</b></td>
+          <td class="ample">{% if m.lliurament %}<a href="{% url 'lliurament_detall' m.lliurament_id %}">Lliurament #{{ m.lliurament_id }} · {{ m.lliurament.habitatge.codi|default:"habitatge esborrat" }}</a>{% endif %}
+              {{ m.origen }} <span class="sec">{{ m.nota }}</span></td>
+          <td class="sec" data-label="Usuari">{{ m.usuari|default:"" }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="buit ample">Encara no hi ha moviments.</td></tr>
+        {% endfor %}
+      </table></div>
+      {% if moviments.has_other_pages %}
+      <div class="paginacio">
+        {% if moviments.has_previous %}<a class="boto secundari petit" href="?pagina={{ moviments.previous_page_number }}">← Més recents</a>{% endif %}
+        <span class="sec">Pàgina {{ moviments.number }} de {{ moviments.paginator.num_pages }}</span>
+        {% if moviments.has_next %}<a class="boto secundari petit" href="?pagina={{ moviments.next_page_number }}">Més antics →</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="pila">
+    {% if perms.rebost.add_movimentestoc %}
+    <div class="caixa">
+      <h2>Entrada d'estoc</h2>
+      <form method="post" action="{% url 'moviment_rapid' %}">
+        {% csrf_token %}
+        <input type="hidden" name="producte" value="{{ p.pk }}"><input type="hidden" name="mode" value="entrada">
+        <input type="hidden" name="tornar" value="{{ request.path }}">
+        <label for="e-q">Unitats que entren</label>
+        <input type="number" id="e-q" name="quantitat" min="1" inputmode="numeric" required>
+        <div class="rapids">
+          <button type="button" onclick="suma('e-q',1)">+1</button><button type="button" onclick="suma('e-q',6)">+6</button>
+          <button type="button" onclick="suma('e-q',12)">+12</button><button type="button" onclick="suma('e-q',24)">+24</button>
+        </div>
+        <label for="e-o">Origen</label>
+        <select name="origen" id="e-o"><option value="">—</option>
+          {% for v, nom in origens %}<option value="{{ v }}" {% if v == darrer_origen %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select>
+        <label for="e-n">Nota</label><input type="text" id="e-n" name="nota" maxlength="200">
+        <p><button class="boto" type="submit" style="width:100%">Afegir a l'estoc</button></p>
+      </form>
+    </div>
+    <div class="caixa">
+      <h2>Recompte</h2>
+      <form method="post" action="{% url 'moviment_rapid' %}">
+        {% csrf_token %}
+        <input type="hidden" name="producte" value="{{ p.pk }}"><input type="hidden" name="mode" value="inventari">
+        <input type="hidden" name="tornar" value="{{ request.path }}">
+        <label for="r-q">Unitats que hi ha realment</label>
+        <input type="number" id="r-q" name="quantitat" min="0" inputmode="numeric" value="{{ p.estoc }}" required>
+        <p><button class="boto secundari" type="submit" style="width:100%">Corregir l'estoc</button></p>
+      </form>
+    </div>
+    {% endif %}
+    <div class="caixa">
+      <h2>Fitxa</h2>
+      <dl class="dades">
+        <dt>Codi</dt><dd>{{ p.codi }}</dd>
+        <dt>Codi de barres</dt><dd>{{ p.codi_lectura }}</dd>
+        <dt>Categoria</dt><dd>{{ p.categoria.codi }} · {{ p.categoria.nom }}</dd>
+        <dt>Estoc mínim</dt><dd>{{ p.estoc_minim }}</dd>
+        <dt>Dietètic</dt><dd>{% if p.conte_gluten %}<span class="estat avis">Gluten</span> {% endif %}{% if p.conte_lactosa %}<span class="estat avis">Lactosa</span> {% endif %}{% if p.es_halal %}<span class="estat ok">Halal</span>{% else %}<span class="estat avis">No halal</span>{% endif %} {% if p.alergens %}<span class="estat avis">{{ p.alergens }}</span>{% endif %}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>function suma(id, n) { const c = document.getElementById(id); c.value = (parseInt(c.value, 10) || 0) + n; }</script>
+{% endblock %}

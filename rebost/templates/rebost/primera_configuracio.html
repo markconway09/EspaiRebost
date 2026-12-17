@@ -1,0 +1,48 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Primera configuració{% endblock %}
+{% block contingut %}
+<div style="max-width:640px;margin:5vh auto">
+  <h1>Benvinguts a {{ config.nom_programa }}</h1>
+{% if remot %}
+  <div class="caixa">
+    <p style="margin-top:0"><b>El programa encara no està configurat.</b></p>
+    <p style="margin-bottom:0">Per seguretat, la primera configuració només es pot fer des de l'ordinador on està
+      instal·lat (el servidor). Obriu-hi el navegador a <code>http://localhost:{{ request.get_port }}</code>.</p>
+  </div>
+{% else %}
+  <p class="sec">És la primera vegada que s'engega aquesta instal·lació. Trieu una de les dues opcions.</p>
+
+  <div class="caixa">
+    <h2 style="margin-top:0">1. Començar de zero</h2>
+    <p style="margin-top:0">Creeu l'usuari d'administració. Amb aquest usuari, després podreu crear els de cada persona
+      a <i>Tauler › Usuaris</i>. El catàleg de productes ja s'ha carregat.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="accio" value="administrador">
+      {% for camp in form_admin %}
+        <label for="{{ camp.id_for_label }}">{{ camp.label }}</label>
+        {{ camp }}
+        {% for e in camp.errors %}<p class="error-camp">{{ e }}</p>{% endfor %}
+      {% endfor %}
+      <p style="margin-bottom:0"><button class="boto gran" type="submit">Crear l'administrador i entrar</button></p>
+    </form>
+  </div>
+
+  <div class="caixa" style="margin-top:1.5rem">
+    <h2 style="margin-top:0">2. Portar les dades d'una instal·lació anterior</h2>
+    <p style="margin-top:0">Si ja feu servir l'Espai Rebost (per exemple, la versió portable), atureu-lo i escriviu aquí
+      la seva carpeta <code>dades</code>. Ha de tenir el fitxer <code>rebost.sqlite3</code> i la clau
+      <code>clau_xifratge.key</code>. Es copien totes les famílies, lliuraments, estoc, usuaris i còpies de seguretat;
+      la carpeta original no es toca.</p>
+    {% if error_importar %}<ul class="missatges"><li class="error">{{ error_importar }}</li></ul>{% endif %}
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="accio" value="importar">
+      <label for="{{ form_importar.carpeta.id_for_label }}">{{ form_importar.carpeta.label }}</label>
+      {{ form_importar.carpeta }}
+      {% for e in form_importar.carpeta.errors %}<p class="error-camp">{{ e }}</p>{% endfor %}
+      <p style="margin-bottom:0"><button class="boto secundari" type="submit">Importar les dades</button></p>
+    </form>
+  </div>
+
+  <p class="sec petit">Les dades d'aquesta instal·lació es guarden a <code>{{ dades_dir }}</code>.
+    Les actualitzacions del programa no les toquen mai.</p>
+{% endif %}
+</div>
+{% endblock %}

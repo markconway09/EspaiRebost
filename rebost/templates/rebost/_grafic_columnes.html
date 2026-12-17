@@ -1,0 +1,27 @@
+{# Gràfic de columnes d'una sola sèrie. Paràmetres: g (columnes, sostre, meitat), unitat, titol #}
+<div class="grafic" role="img" aria-label="{{ titol }}">
+  {% if g.sostre %}
+  <div class="area">
+    <div class="reixa" style="top:0"><span>{{ g.sostre }}</span></div>
+    {% if g.meitat %}<div class="reixa" style="top:{{ g.meitat_top|stringformat:'s' }}%"><span>{{ g.meitat }}</span></div>{% endif %}
+    <div class="reixa" style="top:100%;border:0"><span>0</span></div>
+    <div class="cols">
+      {% for c in g.columnes %}
+      <div class="col" tabindex="0" aria-label="{{ c.etiqueta }}: {{ c.valor }} {{ unitat }}">
+        <i style="height:{{ c.percent|stringformat:'s' }}%"></i>
+        <span class="tip">{{ c.etiqueta }} · <b>{{ c.valor }}</b> {{ unitat }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="eix-x">{% for c in g.columnes %}<span>{% if c.mostrar %}{{ c.etiqueta }}{% endif %}</span>{% endfor %}</div>
+  {% else %}
+  <p class="buit">Encara no hi ha dades en aquest període.</p>
+  {% endif %}
+  <details class="taula-dades">
+    <summary>Veure les dades en taula</summary>
+    <table><tr><th>Data</th><th class="num">{{ unitat|capfirst }}</th></tr>
+      {% for c in g.columnes %}<tr><td>{{ c.etiqueta }}</td><td class="num">{{ c.valor }}</td></tr>{% endfor %}
+    </table>
+  </details>
+</div>

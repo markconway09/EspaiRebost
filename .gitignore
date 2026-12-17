@@ -1,0 +1,24 @@
+# Entorn i memòria cau de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Dades reals (famílies, claus, còpies): MAI al repositori
+dades/
+*.sqlite3
+*.sqlite3-*
+*.key
+clau_secreta.txt
+
+# Fitxers generats
+estatics_recollits/
+build/
+dist/
+*.spec.bak
+
+# Fitxers locals que no són del programa
+*.rar
+*.docx
+*.xlsx
+/file
+.claude/settings.local.json

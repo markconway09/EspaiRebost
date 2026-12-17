@@ -1,0 +1,24 @@
+{% extends "rebost/serveis/base_serveis.html" %}
+{% block titol %}Trams de punts{% endblock %}
+{% block serveis %}
+<h1>Trams de punts</h1>
+<p class="sec" style="margin-top:0">Punts que se suggereixen per període segons les persones de 4 anys o més de l'habitatge (adults, sèniors i nens; els infants no compten).
+  Només s'apliquen a les famílies que no tenen els punts posats a mà. Deixeu la fila buida del final per afegir-ne un.</p>
+<form method="post" class="caixa" novalidate>
+  {% csrf_token %}
+  {{ trams.management_form }}
+  {% if trams.non_form_errors %}<ul class="missatges">{% for e in trams.non_form_errors %}<li class="error">{{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="taula-scroll"><table class="taula">
+    <tr class="cap"><th>Persones (de)</th><th>Persones (fins a)</th><th>Punts per període</th><th>Esborrar</th></tr>
+    {% for f in trams %}
+    <tr>{% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+      <td>{{ f.persones_min }}{% for e in f.persones_min.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+      <td>{{ f.persones_max }}{% for e in f.persones_max.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+      <td>{{ f.punts }}{% for e in f.punts.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}</td>
+      <td>{% if f.instance.pk %}<label class="camp-casella">{{ f.DELETE }}</label>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="barra-accions"><button class="boto" type="submit">Desar els trams</button></div>
+</form>
+{% endblock %}

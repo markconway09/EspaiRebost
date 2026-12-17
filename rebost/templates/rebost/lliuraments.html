@@ -1,0 +1,55 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Lliuraments{% endblock %}
+{% block contingut %}
+<div class="capcalera">
+  <h1>Lliuraments</h1>
+  {% if perms.rebost.view_movimentestoc %}<a class="boto secundari amaga-mobil" href="{% url 'exportar_lliuraments' %}">Descarregar CSV</a>{% endif %}
+</div>
+
+<form method="get" class="filtres" data-cerca-viva="#resultats" autocomplete="off">
+  <input type="search" name="q" value="{{ q }}" placeholder="Habitatge (codi o nom)…" aria-label="Habitatge">
+  <label class="sec" for="des" style="margin:0">Des de</label>
+  <input type="date" id="des" name="des" value="{{ des|date:'Y-m-d' }}">
+  <label class="sec" for="fins" style="margin:0">fins a</label>
+  <input type="date" id="fins" name="fins" value="{{ fins|date:'Y-m-d' }}">
+  <select name="estat" aria-label="Estat" style="flex:0 1 170px">
+    <option value="">Tots els estats</option>
+    {% for v, nom in estats %}<option value="{{ v }}" {% if v == estat %}selected{% endif %}>{{ nom }}</option>{% endfor %}
+  </select>
+</form>
+
+<div id="resultats">
+<div class="xifres">
+  <div class="xifra"><div class="nom">Lliuraments finalitzats</div><div class="valor">{{ num_finalitzats }}</div></div>
+  <div class="xifra"><div class="nom">Habitatges diferents</div><div class="valor">{{ num_habitatges }}</div></div>
+  <div class="xifra"><div class="nom">Unitats lliurades</div><div class="valor">{{ unitats }}</div></div>
+  <div class="xifra"><div class="nom">Punts gastats</div><div class="valor">{{ punts|punts }}</div></div>
+</div>
+
+{% if pagina.object_list %}
+<div class="taula-scroll"><table class="taula resp">
+  <tr class="cap"><th>Núm.</th><th>Data</th><th>Habitatge</th><th class="num">Unitats</th><th class="num">Punts</th><th>Estat</th><th>Voluntari</th></tr>
+  {% for l in pagina %}
+  <tr class="clicable" onclick="location.href='{% url 'lliurament_detall' l.pk %}'">
+    <td><a class="enllac principal" href="{% url 'lliurament_detall' l.pk %}">#{{ l.pk }}</a></td>
+    <td>{{ l.data_finalitzacio|default:l.data_inici|date:"D d/m/Y" }} <span class="sec">{{ l.data_finalitzacio|default:l.data_inici|time:"H:i" }}</span></td>
+    <td class="ample">{% if l.habitatge %}<span class="principal">{{ l.habitatge.codi }}</span> · {{ l.habitatge.nom_principal }}{% else %}<span class="sec">Habitatge esborrat</span>{% endif %}</td>
+    <td class="num" data-label="Unitats">{{ l.unitats|default:0 }}</td>
+    <td class="num" data-label="Punts">{{ l.punts|punts }}</td>
+    <td>{% include "rebost/_estat_lliurament.html" %}</td>
+    <td class="sec" data-label="Voluntari">{{ l.voluntari|default:"" }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% if pagina.has_other_pages %}
+<div class="paginacio">
+  {% if pagina.has_previous %}<a class="boto secundari petit" href="?{{ parametres }}&pagina={{ pagina.previous_page_number }}">← Anteriors</a>{% endif %}
+  <span class="sec">Pàgina {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="boto secundari petit" href="?{{ parametres }}&pagina={{ pagina.next_page_number }}">Següents →</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="caixa buit">No hi ha lliuraments amb aquests filtres.</div>
+{% endif %}
+</div>
+{% endblock %}

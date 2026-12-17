@@ -1,0 +1,21 @@
+<fieldset class="caixa bloc-form">
+  <legend>{{ titol }}</legend>
+  <div class="camps">
+  {% for camp in camps %}
+    {% if camp.widget_type == 'checkbox' %}
+    <div class="camp camp-casella camp-ample{% if camp.errors %} amb-error{% endif %}">
+      <label>{{ camp }} {{ camp.label|capfirst }}</label>
+      {% if camp.help_text %}<div class="petit">{{ camp.help_text }}</div>{% endif %}
+      {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+    </div>
+    {% else %}
+    <div class="camp{% if camp.errors %} amb-error{% endif %}">
+      <label for="{{ camp.id_for_label }}">{{ camp.label|capfirst }}</label>
+      {{ camp }}
+      {% if camp.help_text %}<div class="petit">{{ camp.help_text }}</div>{% endif %}
+      {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  {% endfor %}
+  </div>
+</fieldset>

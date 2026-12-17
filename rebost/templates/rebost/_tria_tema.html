@@ -1,0 +1,10 @@
+{# Aparença de cada persona: clar, fosc o automàtic (com el dispositiu). Funciona sense JavaScript (es recarrega la pàgina) i amb JavaScript (canvia a l'instant). #}
+<form method="post" action="{% url 'canviar_tema' %}" class="tria-tema" data-tria-tema>
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="tria-tema-nom" id="tria-tema-nom{{ sufix }}">Aparença</span>
+  <span class="tria-tema-opcions" role="group" aria-labelledby="tria-tema-nom{{ sufix }}">
+    <button type="submit" name="tema" value="clar" aria-pressed="{% if tema == 'clar' %}true{% else %}false{% endif %}" title="Mode clar">{% include "rebost/_icona.html" with nom="sol" %}<span>Clar</span></button>
+    <button type="submit" name="tema" value="fosc" aria-pressed="{% if tema == 'fosc' %}true{% else %}false{% endif %}" title="Mode fosc">{% include "rebost/_icona.html" with nom="lluna" %}<span>Fosc</span></button>
+    <button type="submit" name="tema" value="automatic" aria-pressed="{% if tema == 'automatic' %}true{% else %}false{% endif %}" title="Automàtic: com el dispositiu">{% include "rebost/_icona.html" with nom="automatic" %}<span>Automàtic</span></button>
+  </span>
+</form>
