@@ -9,7 +9,7 @@
   {% if perms.rebost.delete_habitatge %}<a class="boto perill" href="{% url 'habitatge_esborrar' h.pk %}">Esborrar dades</a>{% endif %}
 </div>
 
-{% if h.revisio_caducada %}<ul class="missatges"><li class="error">⚠ La revisió de l'expedient va caducar el {{ h.data_revisio|date:"d/m/Y" }}.</li></ul>{% endif %}
+{% if h.cal_revisio %}<ul class="missatges"><li class="warning"><span class="icona-msg" aria-hidden="true">!</span><span>Cal revisar l'expedient: no té cap cita el mes vinent{% if h.fi_cites %} (la darrera és el {{ h.fi_cites|date:"d/m/Y" }}){% endif %}.</span></li></ul>{% endif %}
 
 <div class="col-gran">
   <div class="pila">
@@ -126,7 +126,7 @@
         <dt>Sèniors (més de 65)</dt><dd>{{ h.seniors }}</dd>
         <dt>Nens (4-12)</dt><dd>{{ h.nens }}</dd>
         <dt>Infants (0-3)</dt><dd>{{ h.infants }}</dd>
-        <dt>Revisió</dt><dd>{{ h.data_revisio|date:"d/m/Y"|default:"—" }}</dd>
+        <dt>Cites fins al</dt><dd>{{ h.fi_cites|date:"d/m/Y"|default:"—" }}{% if h.cal_revisio %} <span class="estat avis">Cal revisar</span>{% endif %}</dd>
       </dl>
       <h3>Especificitats</h3>
       <p>{% for e in h.especificitats %}<span class="estat avis">{{ e }}</span> {% empty %}<span class="sec">Cap</span>{% endfor %}</p>

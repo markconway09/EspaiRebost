@@ -59,7 +59,6 @@ COL_FAMILIES = [
     ("punts_periode", "Punts per període (en blanc: segons els trams)", 12, "enter"),
     ("periodicitat_mesos", "Periodicitat (mesos)", 10, "periodicitat"),
     ("data_inici_periode", "Inici del primer període", 12, "data"),
-    ("data_revisio", "Data de revisió", 12, "data"),
     ("comentaris", "Comentaris", 45, "llarg"),
 ]
 COL_CATEGORIES = [

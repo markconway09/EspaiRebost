@@ -201,26 +201,17 @@ def inici(request):
 
     if pot["families"]:
         actives = list(Habitatge.objects.filter(actiu=True))
-        limit = avui + datetime.timedelta(days=config.dies_avis_revisio)
-        revisions = sorted([h for h in actives if h.data_revisio and h.data_revisio <= limit],
-                           key=lambda h: h.data_revisio)
-        caducades = [h for h in revisions if h.data_revisio < avui]
+        revisions = Habitatge.amb_cites(Habitatge.per_revisar())
         ctx["revisions"] = revisions[:6]
         ctx["n_revisions"] = len(revisions)
+        ctx["mes_vinent"] = c.nom_mes(*c.mes_seguent(avui.year, avui.month))
         xifres.append(("Famílies actives", len(actives), f"{sum(h.persones_total for h in actives)} persones",
                        reverse("habitatges")))
-        if caducades:
-            avisos.append(("perill", f"{len(caducades)} famíli{'a té' if len(caducades) == 1 else 'es tenen'} "
-                                     "la revisió de l'expedient caducada.", reverse("serveis_revisions"), "Revisions"))
-        if pot["cites"] and pot["posar_cites"]:
-            fi_mes = c.rang_mes(avui.year, avui.month)[1]
-            amb_cita = set(Cita.objects.filter(data_hora__date__gte=inici_mes, data_hora__date__lte=fi_mes)
-                           .exclude(estat=Cita.ANULLADA).values_list("habitatge_id", flat=True))
-            sense = sum(1 for h in actives if h.pk not in amb_cita)
-            if sense:
-                avisos.append(("info", f"{sense} famíli{'a activa no té' if sense == 1 else 'es actives no tenen'} "
-                                       f"cita {c.nom_mes(avui.year, avui.month)}.", reverse("serveis_programar"),
-                               "Programar el mes"))
+        if revisions:
+            n = len(revisions)
+            avisos.append(("avis", f"{n} famíli{'a activa no té' if n == 1 else 'es actives no tenen'} cap cita "
+                                   f"{ctx['mes_vinent']}: cal revisar-ne l'expedient.",
+                           reverse("serveis_cites_families"), "Revisar"))
 
     if pot["estoc"]:
         actius = Producte.objects.filter(actiu=True).select_related("categoria")
@@ -495,13 +486,13 @@ def exportar_habitatges(request):
     resposta, w = _csv(f"habitatges_{timezone.localdate():%Y%m%d}.csv")
     w.writerow(["codi", "nom_principal", "nom_suplent", "telefon", "adults", "seniors", "nens", "infants",
                 "halal", "celiac", "lactosa", "alergies", "punts_periode", "periodicitat_mesos",
-                "data_inici_periode", "data_revisio", "actiu", "punts_gastats_periode",
+                "data_inici_periode", "cites_fins_al", "cal_revisio", "actiu", "punts_gastats_periode",
                 "punts_disponibles", "comentaris"])
-    for h in Habitatge.objects.all():
+    for h in Habitatge.amb_cites(Habitatge.objects.all()):
         w.writerow([h.codi, h.nom_principal, h.nom_suplent, h.telefon, h.adults, h.seniors, h.nens, h.infants,
                     int(h.halal), int(h.celiac), int(h.lactosa), h.alergies, h.punts_periode,
                     h.periodicitat_mesos, h.data_inici_periode.isoformat(),
-                    h.data_revisio.isoformat() if h.data_revisio else "", int(h.actiu),
+                    h.fi_cites.isoformat() if h.fi_cites else "", int(h.cal_revisio), int(h.actiu),
                     num(h.punts_gastats()), num(h.punts_disponibles()), h.comentaris])
     return resposta
 
@@ -517,15 +508,15 @@ def exportar_habitatges_xlsx(request):
         ("Total persones", 9, "enter"),
         ("Halal", 7, "sino"), ("Celíac", 7, "sino"), ("Lactosa", 8, "sino"), ("Al·lèrgies", 20, "text"),
         ("Punts per període", 10, "enter"), ("Periodicitat", 12, "text"), ("Inici del primer període", 12, "data"),
-        ("Data de revisió", 12, "data"), ("Punts gastats (període actual)", 12, "num"),
+        ("Cites fins al", 12, "data"), ("Cal revisar", 8, "sino"), ("Punts gastats (període actual)", 12, "num"),
         ("Punts disponibles", 11, "num"), ("Comentaris", 45, "llarg"),
     ]
     files = [[h.codi, h.nom_principal, h.nom_suplent, h.telefon, h.actiu,
               h.adults, h.seniors, h.nens, h.infants, h.persones_total,
               h.halal, h.celiac, h.lactosa, h.alergies,
               h.punts_periode, periodicitats.get(h.periodicitat_mesos, h.periodicitat_mesos),
-              h.data_inici_periode, h.data_revisio, h.punts_gastats(), h.punts_disponibles(), h.comentaris]
-             for h in Habitatge.objects.order_by("codi")]
+              h.data_inici_periode, h.fi_cites, h.cal_revisio, h.punts_gastats(), h.punts_disponibles(), h.comentaris]
+             for h in Habitatge.amb_cites(Habitatge.objects.order_by("codi"))]
     color = Configuracio.actual().color_principal or "#2f6b45"
     contingut = escriure_xlsx("Famílies", columnes, files, color=color)
     resposta = HttpResponse(

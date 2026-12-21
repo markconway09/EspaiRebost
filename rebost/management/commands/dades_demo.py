@@ -79,7 +79,6 @@ class Command(BaseCommand):
                 "halal": "H" in esp, "celiac": "C" in esp, "lactosa": "L" in esp,
                 "alergies": alergies, "comentaris": comentaris,
                 "data_inici_periode": avui.replace(day=1),
-                "data_revisio": avui + datetime.timedelta(days=180),
                 "punts_periode": None,
             })
 

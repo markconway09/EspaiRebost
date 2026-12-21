@@ -29,7 +29,7 @@ def _dades():
     Habitatge.objects.create(codi="001", nom_principal="Ferrer Pons Anna", nom_suplent="Ferrer Pons Joan",
                              telefon="600 000 001", adults=2, nens=1, infants=1, halal=True, alergies="ou",
                              periodicitat_mesos=2, data_inici_periode=datetime.date(2026, 3, 1),
-                             data_revisio=datetime.date(2027, 1, 15), comentaris="Línia 1\nLínia 2")
+                             comentaris="Línia 1\nLínia 2")
     Habitatge.objects.create(codi="002", nom_principal="Roca Vila Pere", adults=1, punts_periode=99, actiu=False,
                              data_inici_periode=datetime.date(2026, 1, 1))
 
@@ -58,7 +58,7 @@ class IntercanviTest(TestCase):
              for p in Producte.objects.order_by("codi")],
             [(h.codi, h.nom_principal, h.nom_suplent, h.telefon, h.actiu, h.adults, h.seniors, h.nens, h.infants,
               h.halal, h.celiac, h.lactosa, h.alergies, h.punts_periode, h.periodicitat_mesos,
-              h.data_inici_periode, h.data_revisio, h.comentaris) for h in Habitatge.objects.order_by("codi")],
+              h.data_inici_periode, h.comentaris) for h in Habitatge.objects.order_by("codi")],
         )
 
     def test_exportar_i_tornar_a_importar_en_una_installacio_buida(self):
@@ -94,7 +94,7 @@ class IntercanviTest(TestCase):
         Preferencies.objects.create(usuari=u, tema="fosc")
         User.objects.create_superuser("cap", password="una-altra-contrasenya")
         config = Configuracio.actual()
-        config.nom_entitat, config.minuts_cita, config.families_per_hora = "Entitat de prova", 20, 3
+        config.nom_entitat, config.minuts_cita = "Entitat de prova", 20
         config.save()
         TramPunts.objects.all().delete()
         TramPunts.objects.create(persones_min=1, persones_max=3, punts=40)

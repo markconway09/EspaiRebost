@@ -360,6 +360,71 @@ dialog .total { display: flex; justify-content: space-between; font-weight: 700;
 .sense-tall .ep-preu { border-left-style: solid; border-left-color: #e2e2dc; }
 @media screen { .etiq-buida { outline: 1px dashed #dedcd5; outline-offset: -1px; background: repeating-linear-gradient(45deg, #fff 0 6px, #f6f5f1 6px 12px); } }
 
+/* Targetes de les famílies (Serveis Socials › Targetes): dades de la família i, on hi havia el codi QR,
+   les seves properes cites. Mateix full que les etiquetes; --k val 1 mm a la mida normal (99 × 56,8 mm). */
+.full-targetes .targ {
+  --k: min(1.7606cqh, 1.0101cqw);
+  --t: 1;
+  container-type: size;
+  display: flex; min-width: 0; overflow: hidden; break-inside: avoid;
+  outline: .25mm dashed #a9a9a2; outline-offset: -.125mm; border-top: 2.2mm solid var(--marca);
+  background: #fff; color: #1b1b1b; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.full-targetes[data-text=petit] .targ { --t: .85; }
+.full-targetes[data-text=gran] .targ { --t: 1.18; }
+.full-targetes[data-text=molt-gran] .targ { --t: 1.38; }
+.full-targetes[data-posicio=esquerra] .targ { flex-direction: row-reverse; }
+.full-targetes[data-posicio=sota] .targ { flex-direction: column; }
+.tg-info {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: calc(.5 * var(--k));
+  padding: calc(3 * var(--k)) calc(3 * var(--k)) calc(3 * var(--k)) calc(4 * var(--k));
+  font-size: calc(3.9 * var(--k) * var(--t)); line-height: 1.2;
+}
+.tg-entitat { font-size: .72em; text-transform: uppercase; letter-spacing: .08em; color: #6b6f68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-codi { font: 800 1.9em/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; color: #111; margin-top: calc(.6 * var(--k)); }
+.tg-nom { font-size: 1.22em; font-weight: 800; line-height: 1.12; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; flex-shrink: 0; }
+.tg-suplent, .tg-persones, .tg-esp, .tg-punts { color: #3d413b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-esp { font-weight: 600; }
+.tg-peu { margin-top: auto; font-size: .82em; color: #4d524b; font-style: italic; overflow-wrap: anywhere; }
+.targ:not(.amb-peu) .tg-peu { display: none; }
+.tg-cites {
+  flex: 0 0 44%; min-width: 0; display: flex; flex-direction: column;
+  border-left: .25mm dashed #c9c9c2; padding: calc(3 * var(--k)) calc(3 * var(--k));
+  font-size: calc(3.8 * var(--k) * var(--t)); line-height: 1.25; background: #f7f7f3;
+}
+.full-targetes[data-posicio=esquerra] .tg-cites { border-left: 0; border-right: .25mm dashed #c9c9c2; }
+.full-targetes[data-posicio=sota] .tg-cites { flex: 1 1 auto; border-left: 0; border-top: .25mm dashed #c9c9c2; }
+.full-targetes[data-posicio=sota] .tg-cites ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(30 * var(--k) * var(--t)), 1fr)); column-gap: calc(3 * var(--k)); }
+.full-targetes[data-posicio=sota] .tg-info { flex: 0 1 auto; }
+.tg-titol { font-size: .75em; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--marca); margin-bottom: calc(1 * var(--k)); }
+.tg-cites ol { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.tg-cites li { display: flex; gap: .35em; align-items: baseline; padding: calc(.45 * var(--k)) 0; border-bottom: .2mm solid #e3e3dc; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tg-cites li[hidden] { display: none; }
+.tg-dia { flex: 0 0 1.7em; text-transform: lowercase; color: #4d524b; }
+.tg-curta, .tg-llarga { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.tg-hora { margin-left: auto; padding-left: .4em; font-weight: 600; }
+.full-targetes[data-data=curta] .tg-llarga, .full-targetes[data-data=llarga] .tg-curta { display: none; }
+.tg-mes { font-size: .8em; color: #4d524b; margin-top: calc(.6 * var(--k)); }
+.tg-mes:empty { display: none; }
+.tg-buit { color: #4d524b; font-style: italic; }
+/* Parts que es poden amagar */
+.sense-entitat .tg-entitat, .sense-codi .tg-codi, .sense-suplent .tg-suplent, .sense-persones .tg-persones,
+.sense-especificitats .tg-esp, .sense-punts .tg-punts, .sense-diasetmana .tg-dia, .sense-hora .tg-hora,
+.sense-titolcites .tg-titol { display: none; }
+.full-targetes.sense-franja .targ { border-top: 0; }
+.full-targetes.sense-tall .targ { outline: 0; }
+@media print {
+  body:has(.full-targetes) .tauler-menu { display: none !important; }
+  body:has(.full-targetes) .tauler { display: block; }
+  body:has(.full-targetes) .tauler-contingut { padding: 0; margin: 0; max-width: none; }
+}
+
+/* Etiquetes del llistat «Famílies i cites» */
+.xip-cita { font-size: .85rem; padding: .15rem .5rem; margin: .1rem 0; white-space: nowrap; }
+.bloc-families { margin-top: 1rem; }
+
 /* Opcions de les etiquetes (només a la pantalla): dos desplegables, productes i mida i format */
 .opcions-etiq { margin-bottom: .8rem; }
 .opcions-etiq .sec { color: var(--suau); }

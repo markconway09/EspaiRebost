@@ -11,8 +11,8 @@
 <div class="xifres">
   <div class="xifra"><div class="nom">Famílies actives</div><div class="valor">{{ num_actius }}</div></div>
   <div class="xifra"><div class="nom">Persones ateses</div><div class="valor">{{ num_persones }}</div></div>
-  <div class="xifra"><div class="nom">Revisions caducades</div><div class="valor">{{ num_caducades }}</div>
-    {% if num_caducades %}<div class="sub"><a href="?filtre=caducada">Veure-les</a></div>{% endif %}</div>
+  <div class="xifra"><div class="nom">Cal revisar</div><div class="valor">{{ num_revisar }}</div>
+    <div class="sub">{% if num_revisar %}<a href="?filtre=revisio">Sense cita el mes vinent</a>{% else %}Totes tenen cita el mes vinent{% endif %}</div></div>
 </div>
 
 <form method="get" class="filtres" data-cerca-viva="#resultats" autocomplete="off">
@@ -31,7 +31,7 @@
 <div id="resultats">
 {% if files %}
 <div class="taula-scroll"><table class="taula resp">
-  <tr class="cap"><th>Codi</th><th>Habitatge</th><th>Persones</th><th>Especificitats</th><th style="min-width:180px">Punts del període</th><th>Revisió</th></tr>
+  <tr class="cap"><th>Codi</th><th>Habitatge</th><th>Persones</th><th>Especificitats</th><th style="min-width:180px">Punts del període</th><th>Cites fins al</th></tr>
   {% for f in files %}{% with h=f.h %}
   <tr class="clicable" onclick="location.href='{% url 'habitatge_detall' h.pk %}'">
     <td class="principal amaga-mobil">{{ h.codi }}</td>
@@ -45,9 +45,8 @@
       <div class="nivell punts"><i style="width:{{ f.percent }}%"></i></div>
       <div class="nivell-text"><span>{{ f.disponibles|punts }} disponibles</span><span>de {{ h.punts_periode }}</span></div>
     </td>
-    <td data-label="Revisió">{% if h.revisio_caducada %}<span class="estat perill">⚠ {{ h.data_revisio|date:"d/m/Y" }}</span>
-        {% elif f.revisio_aviat %}<span class="estat avis">⏳ {{ h.data_revisio|date:"d/m/Y" }}</span>
-        {% elif h.data_revisio %}<span class="sec">{{ h.data_revisio|date:"d/m/Y" }}</span>{% else %}<span class="sec">—</span>{% endif %}</td>
+    <td data-label="Cites fins al">{% if h.cal_revisio %}<span class="estat avis" title="No té cap cita el mes vinent">⚠ {% if h.fi_cites %}{{ h.fi_cites|date:"d/m/Y" }}{% else %}Sense cites{% endif %}</span><div class="sec">Cal revisar</div>
+        {% elif h.fi_cites %}<span class="sec">{{ h.fi_cites|date:"d/m/Y" }}</span>{% else %}<span class="sec">—</span>{% endif %}</td>
   </tr>
   {% endwith %}{% endfor %}
 </table></div>

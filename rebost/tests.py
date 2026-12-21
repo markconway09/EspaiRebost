@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.db import connection
 
 from . import cites, permisos
-from .models import (Activitat, Categoria, Cita, Configuracio, ErrorLliurament, Habitatge, Lliurament,
+from .models import (Activitat, Categoria, Cita, Configuracio, ErrorLliurament, Habitatge, Lliurament, mes_vinent,
                      MovimentEstoc, Producte, TramPunts, suma_mesos)
 
 
@@ -550,7 +550,7 @@ class TresVistesTest(Base):
         r = self.client.get(reverse("inici"))
         self.assertContains(r, "Famílies actives")
         self.assertNotContains(r, "obrir l'expedient d'una família")  # sense la tenda
-        for nom in ("serveis", "habitatges", "serveis_revisions", "serveis_calendari", "serveis_programar",
+        for nom in ("serveis", "habitatges", "serveis_cites_families", "serveis_targetes", "serveis_calendari",
                     "serveis_horaris", "serveis_trams", "exportar_habitatges"):
             self.assertEqual(self.client.get(reverse(nom)).status_code, 200, nom)
         self.assertEqual(self.client.get(reverse("habitatge_detall", args=[self.hab.pk])).status_code, 200)
@@ -584,31 +584,50 @@ class TresVistesTest(Base):
         self.assertContains(r, "Atendre")
         self.assertNotContains(r, reverse("cita_editar", args=[Cita.objects.first().pk]))
 
-    def test_programar_el_mes(self):
+    def test_revisio_segons_les_cites(self):
+        """Cal revisar una família quan no té cap cita el mes vinent (sense cap data escrita a mà)."""
+        avui = timezone.localdate()
+        inici, final = mes_vinent(avui)
         h2 = Habitatge.objects.create(codi="002", nom_principal="Família Dos", adults=1,
                                       data_inici_periode=datetime.date(2026, 1, 1))
         Habitatge.objects.create(codi="003", nom_principal="Inactiva", adults=1, actiu=False,
                                  data_inici_periode=datetime.date(2026, 1, 1))
-        any_, mes = cites.mes_seguent(timezone.localdate().year, timezone.localdate().month, 1)
+        a_les_10 = lambda d: timezone.make_aware(datetime.datetime.combine(d, datetime.time(10)))
+        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(inici + datetime.timedelta(days=3)))
+        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(final))
+        # Una cita anul·lada el mes vinent no compta
+        Cita.objects.create(habitatge=h2, data_hora=a_les_10(inici), estat=Cita.ANULLADA)
+
+        self.assertFalse(self.hab.cal_revisio)
+        self.assertEqual(self.hab.fi_cites, final)
+        self.assertTrue(Habitatge.objects.get(pk=h2.pk).cal_revisio)
+        self.assertEqual(list(Habitatge.per_revisar().values_list("codi", flat=True)), ["002"])
+        families = {h.codi: h for h in Habitatge.amb_cites(Habitatge.objects.all())}
+        self.assertEqual(len(families["001"].cites_properes()), 2)
+        self.assertFalse(families["003"].cal_revisio)  # les inactives no
+
         self.client.force_login(self.ss)
-        r = self.client.get(reverse("serveis_programar"), {"any": any_, "mes": mes})
-        self.assertContains(r, "Família Dos")
+        r = self.client.get(reverse("serveis_cites_families"))
+        self.assertEqual([h.codi for h in r.context["revisar"]], ["002"])
+        self.assertEqual([h.codi for h in r.context["al_dia"]], ["001"])
         self.assertNotContains(r, "Inactiva")
-        r = self.client.post(reverse("serveis_programar"), {"any": any_, "mes": mes,
-                                                            "habitatge": [self.hab.pk, h2.pk]})
-        self.assertEqual(r.status_code, 302)
-        fetes = list(Cita.objects.all())
-        self.assertEqual(len(fetes), 2)
-        # Es reparteixen: no van totes al mateix dia i hora
-        self.assertEqual(len({x.data_hora for x in fetes}), 2)
-        for x in fetes:
-            self.assertIn(timezone.localtime(x.data_hora).isoweekday(), [1, 2, 3, 4, 5])
-        # El mes següent proposa el mateix patró
-        any2, mes2 = cites.mes_seguent(any_, mes, 1)
-        proposta = {h.codi: q for h, q, _m in cites.proposta_mes(any2, mes2, Configuracio.actual())}
-        abans = timezone.localtime(Cita.objects.get(habitatge=self.hab).data_hora)
-        self.assertEqual(proposta["001"].isoweekday(), abans.isoweekday())
-        self.assertEqual(proposta["001"].time(), abans.time().replace(tzinfo=None))
+        r = self.client.get(reverse("habitatges"), {"filtre": "revisio"})
+        self.assertEqual([f["h"].codi for f in r.context["files"]], ["002"])
+        self.assertContains(self.client.get(reverse("habitatge_detall", args=[h2.pk])), "Cal revisar l'expedient")
+        # L'adreça antiga de les revisions porta a la pàgina nova
+        self.assertRedirects(self.client.get("/serveis/revisions/"), reverse("serveis_cites_families"))
+
+    def test_targetes_amb_les_cites(self):
+        dia = timezone.localdate() + datetime.timedelta(days=10)
+        Cita.objects.create(habitatge=self.hab, data_hora=timezone.make_aware(
+            datetime.datetime.combine(dia, datetime.time(11, 15))))
+        self.client.force_login(self.ss)
+        r = self.client.get(reverse("serveis_targetes"))
+        self.assertContains(r, '<article class="targ"', count=1)
+        self.assertContains(r, f'{dia.day}/{dia.month}')
+        self.assertContains(r, "11:15")
+        self.client.force_login(self.vol)
+        self.assertEqual(self.client.get(reverse("serveis_targetes")).status_code, 302)
 
     def test_finalitzar_marca_la_cita_atesa_i_no_presentada(self):
         ara = timezone.now()
@@ -628,7 +647,7 @@ class TresVistesTest(Base):
         self.client.force_login(self.ss)
         r = self.client.post(reverse("serveis_horaris"), {
             "dies": ["2", "4"], "hora_obertura": "17:00", "hora_tancament": "19:00",
-            "minuts_cita": 20, "families_per_hora": 3})
+            "minuts_cita": 20})
         self.assertRedirects(r, reverse("serveis_horaris"))
         config = Configuracio.actual()
         self.assertEqual(config.llista_dies_atencio(), [2, 4])
@@ -656,24 +675,6 @@ class TresVistesTest(Base):
                                                            "dia": dilluns.isoformat()})
         self.assertContains(r, "11 famílies")
         self.assertContains(r, 'id="families-triar"')
-
-    def test_programar_el_mes_amb_diverses_families_per_hora(self):
-        config = Configuracio.actual()
-        config.dies_atencio = "1"  # només els dilluns: 4 o 5 dies al mes
-        config.save()
-        for n in range(10, 21):
-            Habitatge.objects.create(codi=f"0{n}", nom_principal=f"Família {n}", adults=1,
-                                     data_inici_periode=datetime.date(2026, 1, 1))
-        avui = timezone.localdate()
-        any_, mes = cites.mes_seguent(avui.year, avui.month, 1)
-        # 12 famílies en 4-5 dilluns: amb 1 per hora es reparteixen en hores diferents…
-        hores = {q.time() for _h, q, _m in cites.proposta_mes(any_, mes, config) if q}
-        self.assertGreater(len(hores), 1)
-        # …i amb 3 per hora van totes a la primera hora de cada dia
-        config.families_per_hora = 3
-        config.save()
-        hores = {q.time() for _h, q, _m in cites.proposta_mes(any_, mes, config) if q}
-        self.assertEqual(hores, {config.hora_obertura})
 
     def test_mode_fosc(self):
         admin = User.objects.create_superuser("adm", password="prova12345")

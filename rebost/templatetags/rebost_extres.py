@@ -36,3 +36,16 @@ def punts(valor):
         return valor
     text = f"{d:f}".rstrip("0").rstrip(".") if "." in f"{d:f}" else f"{d:f}"
     return text.replace(".", ",") or "0"
+
+
+@register.filter
+def data_llarga(valor):
+    """«7 de gener», «4 d'abril» (dia i hora en hora local)."""
+    from django.utils import timezone
+    from ..cites import NOMS_MESOS
+    if not valor:
+        return ""
+    if hasattr(valor, "tzinfo") and timezone.is_aware(valor):
+        valor = timezone.localtime(valor)
+    nom = NOMS_MESOS[valor.month - 1]
+    return f"{valor.day} {'d’' if nom[0] in 'aeiou' else 'de '}{nom}"

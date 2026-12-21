@@ -20,9 +20,10 @@ urlpatterns = [
 
     # Tauler de Serveis Socials
     path("serveis/", s.serveis, name="serveis"),
-    path("serveis/revisions/", s.serveis_revisions, name="serveis_revisions"),
+    path("serveis/families-i-cites/", s.serveis_cites_families, name="serveis_cites_families"),
+    path("serveis/targetes/", s.serveis_targetes, name="serveis_targetes"),
+    path("serveis/revisions/", RedirectView.as_view(pattern_name="serveis_cites_families", permanent=False)),
     path("serveis/calendari/", s.serveis_calendari, name="serveis_calendari"),
-    path("serveis/programar/", s.serveis_programar, name="serveis_programar"),
     path("serveis/horaris/", s.serveis_horaris, name="serveis_horaris"),
     path("serveis/trams/", s.serveis_trams, name="serveis_trams"),
     path("serveis/cites/nova/", s.cita_nova, name="cita_nova"),

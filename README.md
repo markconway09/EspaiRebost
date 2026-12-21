@@ -28,8 +28,8 @@ Cada persona només veu el que li permet el seu rol.
   les famílies citades avui, les cistelles en curs, les revisions pendents, l'estoc que s'acaba o cal recomptar, avisos
   i dreceres.
 - **Calendari**: les famílies citades cada dia, amb «Atendre» i «No s'ha presentat».
-- **Serveis Socials**: expedients, revisions pendents, calendari de cites, horaris d'atenció, programar les cites del mes
-  i exportar la llista de famílies a Excel.
+- **Serveis Socials**: expedients, calendari de cites, la llista de famílies amb les seves cites (a dalt, les que cal
+  revisar), targetes impreses amb les properes cites de cada família, horaris d'atenció i exportar la llista a Excel.
 - **Lliuraments**: tots els lliuraments, amb els productes i els punts de cadascun.
 - **Estoc**: el nivell de cada producte, entrades i recomptes ràpids, i l'historial de cada producte.
 - **Informes**: què surt més, què s'esgota, què no surt i què cal comprar. Es poden descarregar per a l'Ajuntament.
@@ -57,7 +57,8 @@ Cada persona pot triar el mode **clar**, **fosc** o **automàtic**.
 - Cada **categoria** té un codi (LE, CL…): en escriure'l a la tauleta, s'obre aquella categoria.
 - Cada **producte** té un codi (LE01.6…): en escriure'l, s'afegeix una unitat a la cistella.
   També es pot llegir el codi de barres de l'envàs amb una pistola lectora.
-- Cada **família** té un número d'expedient (001, 002…). No porten cap targeta.
+- Cada **família** té un número d'expedient (001, 002…). Se'ls pot donar una targeta impresa amb les properes cites.
+- La **revisió de l'expedient** no es posa a mà: cal revisar una família quan no té cap cita el mes vinent.
 
 ## Material recomanat
 

@@ -31,11 +31,11 @@ MENU = [
     ("Famílies", [
         ("habitatges", "Famílies", "habitatges", _te("view_habitatge")),
         ("habitatge_nou", "Nova família", "afegir", _te("add_habitatge")),
-        ("serveis_revisions", "Revisions", "revisio", _te("view_habitatge")),
+        ("serveis_cites_families", "Famílies i cites", "revisio", _te("view_habitatge", "view_cita")),
+        ("serveis_targetes", "Targetes", "targeta", _te("view_habitatge", "view_cita")),
     ]),
     ("Cites", [
         ("serveis_calendari", "Calendari", "calendari", _te("view_habitatge", "view_cita")),
-        ("serveis_programar", "Programar el mes", "programar", _te("view_habitatge", "add_cita")),
         ("serveis_horaris", "Horaris d'atenció", "rellotge", _te("gestionar_horaris")),
     ]),
     ("Eines", [
@@ -100,7 +100,6 @@ def _tornar(request, defecte):
 
 @cal("view_habitatge")
 def serveis(request):
-    config = Configuracio.actual()
     avui = timezone.localdate()
     inici, final = c.rang_mes(avui.year, avui.month)
     actives = list(Habitatge.objects.filter(actiu=True))
@@ -108,9 +107,7 @@ def serveis(request):
         estat=Cita.ANULLADA)
     amb_cita = set(cites_mes.values_list("habitatge_id", flat=True))
     sense_cita = [h for h in actives if h.pk not in amb_cita]
-    limit_revisio = avui + datetime.timedelta(days=config.dies_avis_revisio)
-    revisions = sorted([h for h in actives if h.data_revisio and h.data_revisio <= limit_revisio],
-                       key=lambda h: h.data_revisio)
+    revisions = sorted(Habitatge.amb_cites(Habitatge.per_revisar()), key=_ordre_revisio)
 
     ant_any, ant_mes = c.mes_seguent(avui.year, avui.month, -1)
     a_inici, a_final = c.rang_mes(ant_any, ant_mes)
@@ -125,9 +122,9 @@ def serveis(request):
             ("Famílies actives", len(actives), f"{sum(h.persones_total for h in actives)} persones", "habitatges"),
             (f"Cites {c.nom_mes(avui.year, avui.month)}", cites_mes.count(),
              f"{cites_mes.filter(estat=Cita.ATESA).count()} ja ateses", "serveis_calendari"),
-            ("Sense cita aquest mes", len(sense_cita), "", "serveis_programar" if sense_cita else None),
-            ("Revisions pendents", len(revisions), f"en els propers {config.dies_avis_revisio} dies",
-             "serveis_revisions"),
+            ("Sense cita aquest mes", len(sense_cita), "", "serveis_calendari" if sense_cita else None),
+            ("Cal revisar", len(revisions), f"sense cita {c.nom_mes(*c.mes_seguent(avui.year, avui.month))}",
+             "serveis_cites_families"),
         ],
         "propers": propers, "revisions": revisions[:8], "sense_cita": sense_cita[:12], "n_sense_cita": len(sense_cita),
         "assistencia": {"atesa": assistencia.get(Cita.ATESA, 0), "no": assistencia.get(Cita.NO_PRESENTADA, 0),
@@ -137,18 +134,53 @@ def serveis(request):
     })
 
 
-@cal("view_habitatge")
-def serveis_revisions(request):
-    config = Configuracio.actual()
+def _ordre_revisio(h):
+    """Primer les que no tenen cap cita; després per la darrera cita (les que s'acaben abans, primer)."""
+    return (h.fi_cites is not None, h.fi_cites or datetime.date.min, h.codi)
+
+
+def _families_amb_cites():
+    """Famílies actives amb les cites carregades: (cal revisar, amb cites el mes vinent)."""
+    families = Habitatge.amb_cites(Habitatge.objects.filter(actiu=True).order_by("codi"))
+    revisar = sorted([h for h in families if h.cal_revisio], key=_ordre_revisio)
+    al_dia = sorted([h for h in families if not h.cal_revisio], key=_ordre_revisio)
+    return revisar, al_dia
+
+
+@cal("view_habitatge", "view_cita")
+def serveis_cites_families(request):
+    revisar, al_dia = _families_amb_cites()
     avui = timezone.localdate()
-    limit = avui + datetime.timedelta(days=config.dies_avis_revisio)
-    actives = Habitatge.objects.filter(actiu=True)
-    caducades = sorted([h for h in actives if h.data_revisio and h.data_revisio < avui], key=lambda h: h.data_revisio)
-    aviat = sorted([h for h in actives if h.data_revisio and avui <= h.data_revisio <= limit],
-                   key=lambda h: h.data_revisio)
-    sense = [h for h in actives if not h.data_revisio]
-    return render(request, "rebost/serveis/revisions.html", {
-        "caducades": caducades, "aviat": aviat, "sense": sense, "dies": config.dies_avis_revisio,
+    return render(request, "rebost/serveis/cites_families.html", {
+        "revisar": revisar, "al_dia": al_dia, "avui": avui,
+        "mes_vinent": c.nom_mes(*c.mes_seguent(avui.year, avui.month)),
+    })
+
+
+# Què pot sortir a la targeta de cada família (clau, text)
+TARGETA_MOSTRAR = [
+    ("entitat", "Nom de l'entitat"),
+    ("codi", "Codi de l'expedient"),
+    ("suplent", "Nom suplent"),
+    ("persones", "Persones de l'habitatge"),
+    ("especificitats", "Especificitats (halal, al·lèrgies…)"),
+    ("punts", "Punts per període"),
+    ("diasetmana", "Dia de la setmana de cada cita"),
+    ("hora", "Hora de cada cita"),
+    ("titolcites", "Títol «Properes cites»"),
+    ("franja", "Franja de color a dalt"),
+    ("tall", "Línies per retallar"),
+]
+
+
+@cal("view_habitatge", "view_cita")
+def serveis_targetes(request):
+    revisar, al_dia = _families_amb_cites()
+    per_codi = lambda llista: sorted(llista, key=lambda h: h.codi)
+    return render(request, "rebost/serveis/targetes.html", {
+        "grups": [("Amb cites el mes vinent", per_codi(al_dia)), ("Cal revisar", per_codi(revisar))],
+        "n_families": len(revisar) + len(al_dia),
+        "config": Configuracio.actual(), "mostrar": TARGETA_MOSTRAR,
     })
 
 
@@ -404,45 +436,6 @@ def cita_marcar(request, cita_id):
 
 
 # ---------------------------------------------------------------------------
-# Programar el mes (totes les famílies d'un cop)
-# ---------------------------------------------------------------------------
-
-@cal("view_habitatge", "add_cita")
-def serveis_programar(request):
-    config = Configuracio.actual()
-    avui = timezone.localdate()
-    any_, mes = _mes_de(request) if request.method == "GET" else (int(request.POST["any"]), int(request.POST["mes"]))
-    if (any_, mes) < (avui.year, avui.month):
-        messages.error(request, "No es poden programar mesos passats.")
-        return redirect("serveis_programar")
-    proposta = c.proposta_mes(any_, mes, config)
-
-    if request.method == "POST":
-        triats = set(request.POST.getlist("habitatge"))
-        creades = 0
-        for h, quan, _motiu in proposta:
-            if quan and str(h.pk) in triats:
-                c.crear(h, timezone.make_aware(quan), request.user)
-                creades += 1
-        Activitat.registra(request.user, Activitat.CITES,
-                           f"Ha programat {creades} cites {c.nom_mes(any_, mes)}",
-                           f"{reverse('serveis_calendari')}?any={any_}&mes={mes}")
-        messages.success(request, f"S'han posat {creades} cites {c.nom_mes(any_, mes)}.")
-        return redirect(f"{reverse('serveis_calendari')}?any={any_}&mes={mes}")
-
-    inici, final = c.rang_mes(any_, mes)
-    ja = Cita.objects.filter(data_hora__date__gte=inici, data_hora__date__lte=final).exclude(
-        estat=Cita.ANULLADA).count()
-    seguents = [c.mes_seguent(avui.year, avui.month, i) for i in range(4)]
-    return render(request, "rebost/serveis/programar.html", {
-        "any": any_, "mes": mes, "titol_mes": c.titol_mes(any_, mes), "nom_mes": c.nom_mes(any_, mes),
-        "proposta": proposta, "possibles": sum(1 for _h, q, _m in proposta if q), "ja": ja,
-        "seguents": [(a, m, c.titol_mes(a, m)) for a, m in seguents], "config": config,
-        "sense_horari": not config.llista_dies_atencio(),
-    })
-
-
-# ---------------------------------------------------------------------------
 # Horaris i trams
 # ---------------------------------------------------------------------------
 
@@ -472,7 +465,7 @@ def serveis_horaris(request):
         "dies": ", ".join(c.NOMS_DIES[d - 1].lower() for d in config.llista_dies_atencio()),
         "dies_mes": dies_mes, "actives": actives,
         "per_dia": -(-actives // dies_mes) if dies_mes else 0,
-        "config": config, "capacitat_dia": len(exemple) * max(1, config.families_per_hora),
+        "config": config,
     })
 
 

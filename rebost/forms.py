@@ -28,11 +28,10 @@ class HabitatgeForm(FormulariBase):
         fields = ["codi", "nom_principal", "nom_suplent", "telefon", "actiu",
                   "adults", "seniors", "nens", "infants",
                   "halal", "celiac", "lactosa", "alergies",
-                  "punts_periode", "periodicitat_mesos", "data_inici_periode", "data_revisio",
+                  "punts_periode", "periodicitat_mesos", "data_inici_periode",
                   "comentaris"]
         widgets = {
             "data_inici_periode": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "data_revisio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     # Grups de camps per pintar el formulari en blocs
@@ -40,7 +39,7 @@ class HabitatgeForm(FormulariBase):
         ("Identificació", ["codi", "nom_principal", "nom_suplent", "telefon", "actiu"]),
         ("Composició de l'habitatge", ["adults", "seniors", "nens", "infants"]),
         ("Especificitats", ["halal", "celiac", "lactosa", "alergies"]),
-        ("Punts i períodes", ["punts_periode", "periodicitat_mesos", "data_inici_periode", "data_revisio"]),
+        ("Punts i períodes", ["punts_periode", "periodicitat_mesos", "data_inici_periode"]),
         ("Comentaris", ["comentaris"]),
     ]
 
@@ -113,7 +112,7 @@ class ConfiguracioForm(FormulariBase):
         fields = ["nom_programa", "nom_entitat", "color_principal", "mode_fosc",
                   "llindar_tram", "infants_compten", "amagar_no_disponibles", "bloquejar_no_aptes",
                   "mostrar_habituals", "avis_poc_estoc", "periodicitat_defecte",
-                  "dies_avis_revisio", "dies_esgota_rapid", "dies_cobertura_compra", "origens"]
+                  "dies_esgota_rapid", "dies_cobertura_compra", "origens"]
         widgets = {
             "color_principal": forms.TextInput(attrs={"type": "color"}),
             "mode_fosc": forms.CheckboxInput(attrs={"role": "switch"}),
@@ -124,7 +123,7 @@ class ConfiguracioForm(FormulariBase):
         ("Nom i aparença", ["nom_programa", "nom_entitat", "color_principal", "mode_fosc"]),
         ("Tenda i límits", ["llindar_tram", "infants_compten", "amagar_no_disponibles", "bloquejar_no_aptes",
                             "mostrar_habituals", "avis_poc_estoc"]),
-        ("Famílies", ["periodicitat_defecte", "dies_avis_revisio"]),
+        ("Famílies", ["periodicitat_defecte"]),
         ("Informes", ["dies_esgota_rapid", "dies_cobertura_compra"]),
         ("Estoc", ["origens"]),
     ]
@@ -184,7 +183,7 @@ PAGINES_CONFIG = {
     "general": [("Nom i aparença", ["nom_programa", "nom_entitat", "color_principal", "mode_fosc"])],
     "tenda": [("Tenda i límits", ["llindar_tram", "infants_compten", "amagar_no_disponibles",
                                   "bloquejar_no_aptes", "mostrar_habituals", "avis_poc_estoc"])],
-    "families": [("Famílies noves i revisions", ["periodicitat_defecte", "dies_avis_revisio"])],
+    "families": [("Famílies noves", ["periodicitat_defecte"])],
     "cataleg": [("Entrades d'estoc", ["origens"]),
                 ("Informes", ["dies_esgota_rapid", "dies_cobertura_compra"])],
 }
@@ -310,16 +309,15 @@ class HorarisForm(FormulariBase):
 
     class Meta:
         model = Configuracio
-        fields = ["hora_obertura", "hora_tancament", "minuts_cita", "families_per_hora"]
+        fields = ["hora_obertura", "hora_tancament", "minuts_cita"]
         widgets = {
             "hora_obertura": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
             "hora_tancament": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
             "minuts_cita": forms.NumberInput(attrs={"min": 5, "step": 5, "inputmode": "numeric"}),
-            "families_per_hora": forms.NumberInput(attrs={"min": 1, "max": 50, "inputmode": "numeric"}),
         }
 
     SECCIONS = [("Quan s'atén", ["dies", "hora_obertura", "hora_tancament"]),
-                ("Hores de les cites", ["minuts_cita", "families_per_hora"])]
+                ("Hores de les cites", ["minuts_cita"])]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -332,8 +330,6 @@ class HorarisForm(FormulariBase):
             self.add_error("hora_tancament", "Ha de ser més tard que l'hora d'obertura.")
         if dades.get("minuts_cita") is not None and dades["minuts_cita"] < 5:
             self.add_error("minuts_cita", "Com a mínim 5 minuts.")
-        if dades.get("families_per_hora") is not None and not 1 <= dades["families_per_hora"] <= 50:
-            self.add_error("families_per_hora", "Entre 1 i 50.")
         return dades
 
     def save(self, commit=True):

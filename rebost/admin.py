@@ -63,7 +63,7 @@ class HabitatgeAdmin(admin.ModelAdmin):
         ("Composició de l'habitatge", {"fields": [("adults", "seniors", "nens", "infants")]}),
         ("Especificitats", {"fields": [("halal", "celiac", "lactosa"), "alergies"]}),
         ("Punts i períodes", {"fields": ["punts_periode", "periodicitat_mesos",
-                                         "data_inici_periode", "data_revisio", "resum_punts"]}),
+                                         "data_inici_periode", "resum_punts"]}),
         ("Altres", {"fields": ["comentaris", "creat", "modificat"]}),
     ]
 
@@ -75,14 +75,12 @@ class HabitatgeAdmin(admin.ModelAdmin):
     def disponibles(self, obj):
         return obj.punts_disponibles()
 
-    @admin.display(description="revisió", ordering="data_revisio")
+    @admin.display(description="cites fins al")
     def revisio(self, obj):
-        if not obj.data_revisio:
-            return "—"
-        if obj.revisio_caducada:
-            return format_html('<b style="color:#b00">{} (caducada)</b>',
-                               obj.data_revisio.strftime("%d/%m/%Y"))
-        return obj.data_revisio.strftime("%d/%m/%Y")
+        fi = obj.fi_cites
+        if obj.cal_revisio:
+            return format_html('<b style="color:#b00">{} (cal revisar)</b>', fi.strftime("%d/%m/%Y") if fi else "sense cites")
+        return fi.strftime("%d/%m/%Y") if fi else "—"
 
     @admin.display(description="situació del període actual")
     def resum_punts(self, obj):

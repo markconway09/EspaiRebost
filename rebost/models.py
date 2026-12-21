@@ -29,6 +29,13 @@ def suma_mesos(data, mesos):
     return datetime.date(any_, mes, dia)
 
 
+def mes_vinent(avui=None):
+    """(primer dia, darrer dia) del mes que ve."""
+    avui = avui or timezone.localdate()
+    inici = suma_mesos(avui.replace(day=1), 1)
+    return inici, inici.replace(day=calendar.monthrange(inici.year, inici.month)[1])
+
+
 # ---------------------------------------------------------------------------
 # Configuració general del programa (una sola fila)
 # ---------------------------------------------------------------------------
@@ -72,8 +79,6 @@ class Configuracio(models.Model):
         choices=[(1, "Mensual"), (2, "Bimestral"), (3, "Trimestral"), (6, "Semestral")])
 
     # Avisos i informes
-    dies_avis_revisio = models.PositiveSmallIntegerField(
-        "avisar de la revisió … dies abans", default=30)
     dies_esgota_rapid = models.PositiveSmallIntegerField(
         "«s'esgota ràpid» si l'estoc dura menys de … dies", default=14)
     dies_cobertura_compra = models.PositiveSmallIntegerField(
@@ -90,10 +95,6 @@ class Configuracio(models.Model):
         "hores cada … minuts", default=30,
         help_text="Les hores que es proposen en posar una cita (p. ex. cada 30 minuts: 16:00, 16:30…). "
                   "A cada hora s'hi poden posar tantes famílies com calgui.")
-    families_per_hora = models.PositiveSmallIntegerField(
-        "famílies per hora en programar el mes", default=1,
-        help_text="En «Programar el mes», quantes famílies es posen a cada hora abans de passar a la següent. "
-                  "No és cap límit: a mà s'hi poden posar totes les que calgui.")
 
     # Estoc
     origens = models.TextField(
@@ -288,9 +289,6 @@ class Habitatge(models.Model):
     data_inici_periode = models.DateField(
         "inici del primer període", default=datetime.date.today,
         help_text="Els punts es renoven cada període a partir d'aquesta data.")
-    data_revisio = models.DateField(
-        "data de revisió de l'expedient", null=True, blank=True,
-        help_text="Data en què Serveis Socials han de revisar o renovar l'expedient.")
 
     actiu = models.BooleanField("actiu", default=True)
     comentaris = CampXifrat("comentaris", blank=True, default="", multilinia=True)
@@ -396,9 +394,50 @@ class Habitatge(models.Model):
         ).aggregate(t=Sum("quantitat"))["t"]
         return total or 0
 
+    # --- Cites i revisió -------------------------------------------------
+    # L'expedient s'ha de revisar quan la família no té cap cita el mes vinent: les cites que té
+    # programades marquen fins quan dura el seu període.
+
+    def cites_properes(self):
+        """Cites d'avui endavant que no estan anul·lades (es poden carregar de cop amb `amb_cites`)."""
+        if not hasattr(self, "_cites_properes"):
+            self._cites_properes = list(self.cites.filter(data_hora__date__gte=timezone.localdate())
+                                        .exclude(estat=Cita.ANULLADA).order_by("data_hora"))
+        return self._cites_properes
+
+    @classmethod
+    def amb_cites(cls, habitatges):
+        """Carrega les cites properes de tota una llista de famílies amb una sola consulta."""
+        habitatges = list(habitatges)
+        per_familia = {h.pk: [] for h in habitatges}
+        for ct in (Cita.objects.filter(habitatge_id__in=per_familia, data_hora__date__gte=timezone.localdate())
+                   .exclude(estat=Cita.ANULLADA).order_by("data_hora")):
+            per_familia[ct.habitatge_id].append(ct)
+        for h in habitatges:
+            h._cites_properes = per_familia[h.pk]
+        return habitatges
+
+    @classmethod
+    def per_revisar(cls):
+        """Famílies actives que no tenen cap cita el mes vinent (queryset)."""
+        inici, final = mes_vinent()
+        amb_cita = (Cita.objects.filter(data_hora__date__gte=inici, data_hora__date__lte=final)
+                    .exclude(estat=Cita.ANULLADA).values("habitatge_id"))
+        return cls.objects.filter(actiu=True).exclude(pk__in=amb_cita)
+
     @property
-    def revisio_caducada(self):
-        return bool(self.data_revisio and self.data_revisio < timezone.localdate())
+    def fi_cites(self):
+        """Dia de la darrera cita programada (fins quan té cites), o None."""
+        cites = self.cites_properes()
+        return timezone.localdate(cites[-1].data_hora) if cites else None
+
+    @property
+    def cal_revisio(self):
+        """Família activa sense cap cita el mes vinent."""
+        if not self.actiu:
+            return False
+        inici, final = mes_vinent()
+        return not any(inici <= timezone.localdate(ct.data_hora) <= final for ct in self.cites_properes())
 
     def especificitats(self):
         llista = []

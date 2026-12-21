@@ -35,10 +35,6 @@ def habitatges(request):
     q = request.GET.get("q", "").strip()
     estat = request.GET.get("estat", "actius")
     filtre = request.GET.get("filtre", "")
-    avui = timezone.localdate()
-    config = Configuracio.actual()
-    aviat = avui + datetime.timedelta(days=config.dies_avis_revisio)
-
     qs = Habitatge.objects.annotate(
         darrera_visita=Max("lliuraments__data_finalitzacio",
                            filter=Q(lliuraments__estat=Lliurament.FINALITZAT)))
@@ -48,13 +44,11 @@ def habitatges(request):
         qs = qs.filter(actiu=False)
     if q:
         qs = qs.filter(pk__in=habitatges_que_coincideixen(q, amb_comentaris=True))
-    if filtre == "caducada":
-        qs = qs.filter(data_revisio__lt=avui)
-    elif filtre == "aviat":
-        qs = qs.filter(data_revisio__gte=avui, data_revisio__lte=aviat)
+    if filtre == "revisio":
+        qs = qs.filter(pk__in=Habitatge.per_revisar().values("pk"))
 
     # Les especificitats són xifrades: es filtren aquí, un cop desxifrades.
-    llista = list(qs)
+    llista = Habitatge.amb_cites(qs)
     if filtre in ("halal", "celiac", "lactosa"):
         llista = [h for h in llista if getattr(h, filtre)]
     elif filtre == "alergies":
@@ -67,15 +61,14 @@ def habitatges(request):
         files.append({
             "h": h, "gastats": gastats, "disponibles": total - gastats,
             "percent": min(100, round(gastats * 100 / total)) if total else 0,
-            "revisio_aviat": bool(h.data_revisio and avui <= h.data_revisio <= aviat),
         })
 
     return render(request, "rebost/habitatges.html", {
         "files": files, "q": q, "estat": estat, "filtre": filtre,
         "num_actius": Habitatge.objects.filter(actiu=True).count(),
         "num_persones": sum(h.persones_total for h in Habitatge.objects.filter(actiu=True)),
-        "num_caducades": Habitatge.objects.filter(actiu=True, data_revisio__lt=avui).count(),
-        "filtres": [("", "Tots"), ("caducada", "Revisió caducada"), ("aviat", f"Revisió en {config.dies_avis_revisio} dies"),
+        "num_revisar": Habitatge.per_revisar().count(),
+        "filtres": [("", "Tots"), ("revisio", "Cal revisar (sense cita el mes vinent)"),
                     ("halal", "Halal"), ("celiac", "Celíac"), ("lactosa", "Sense lactosa"),
                     ("alergies", "Al·lèrgies")],
     })

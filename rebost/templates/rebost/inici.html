@@ -95,16 +95,17 @@
 
   {% if revisions is not None and pot.families %}
   <section class="caixa">
-    <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Revisions d'expedient ({{ n_revisions }})</h2>
-      <a class="boto secundari petit" href="{% url 'serveis_revisions' %}">Totes</a></div>
+    <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Cal revisar ({{ n_revisions }})</h2>
+      <a class="boto secundari petit" href="{% url 'serveis_cites_families' %}">Totes</a></div>
     {% if revisions %}
+    <p class="sec" style="margin-top:0">Sense cap cita {{ mes_vinent }}.</p>
     <ul class="llista-avisos">
       {% for h in revisions %}
-      <li><span class="estat {% if h.revisio_caducada %}perill{% else %}avis{% endif %}">{{ h.data_revisio|date:"d/m/Y" }}</span>
+      <li><span class="estat avis">{% if h.fi_cites %}Fins al {{ h.fi_cites|date:"d/m" }}{% else %}Sense cites{% endif %}</span>
         <a class="text-avis" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a></li>
       {% endfor %}
     </ul>
-    {% else %}<p class="sec" style="margin:0">Cap revisió en els propers {{ config.dies_avis_revisio }} dies.</p>{% endif %}
+    {% else %}<p style="margin:0"><span class="estat ok">✓ Totes les famílies tenen cita {{ mes_vinent }}</span></p>{% endif %}
   </section>
   {% endif %}
 
@@ -134,8 +135,8 @@
   {% if perms.rebost.view_cita %}<a class="accio" href="{% if pot.families and not pot.tenda %}{% url 'serveis_calendari' %}{% else %}{% url 'calendari' %}{% endif %}">{% include "rebost/_icona.html" with nom="calendari" %}<span class="text-accio">Calendari<span>Les famílies que han de venir cada dia</span></span></a>{% endif %}
   {% if perms.rebost.view_habitatge %}<a class="accio" href="{% url 'habitatges' %}">{% include "rebost/_icona.html" with nom="habitatges" %}<span class="text-accio">Famílies<span>Cercar una família i veure'n la fitxa</span></span></a>{% endif %}
   {% if perms.rebost.add_habitatge %}<a class="accio" href="{% url 'habitatge_nou' %}">{% include "rebost/_icona.html" with nom="afegir" %}<span class="text-accio">Nova família<span>Donar d'alta un expedient</span></span></a>{% endif %}
-  {% if perms.rebost.view_habitatge and perms.rebost.add_cita %}<a class="accio" href="{% url 'serveis_programar' %}">{% include "rebost/_icona.html" with nom="programar" %}<span class="text-accio">Programar el mes<span>Una cita a cada família que no en té</span></span></a>{% endif %}
-  {% if perms.rebost.view_habitatge %}<a class="accio" href="{% url 'serveis' %}">{% include "rebost/_icona.html" with nom="informes" %}<span class="text-accio">Serveis Socials<span>Resum de famílies, cites, punts i revisions</span></span></a>{% endif %}
+  {% if perms.rebost.view_habitatge and perms.rebost.view_cita %}<a class="accio" href="{% url 'serveis_cites_families' %}">{% include "rebost/_icona.html" with nom="revisio" %}<span class="text-accio">Famílies i cites<span>Qui té cites i qui cal revisar</span></span></a>{% endif %}
+  {% if perms.rebost.view_habitatge %}<a class="accio" href="{% url 'serveis' %}">{% include "rebost/_icona.html" with nom="informes" %}<span class="text-accio">Serveis Socials<span>Resum de famílies, cites i punts</span></span></a>{% endif %}
   {% if perms.rebost.view_lliurament %}<a class="accio" href="{% url 'lliuraments' %}">{% include "rebost/_icona.html" with nom="lliuraments" %}<span class="text-accio">Lliuraments<span>Tots els lliuraments, un per un</span></span></a>{% endif %}
   {% if perms.rebost.add_movimentestoc %}<a class="accio" href="{% url 'entrada_estoc' %}">{% include "rebost/_icona.html" with nom="entrada" %}<span class="text-accio">Entrada d'estoc<span>Registrar productes que arriben o fer recompte</span></span></a>{% endif %}
   {% if perms.rebost.view_producte %}<a class="accio" href="{% url 'estoc' %}">{% include "rebost/_icona.html" with nom="estoc" %}<span class="text-accio">Estoc<span>Què hi ha al magatzem i què s'acaba</span></span></a>{% endif %}

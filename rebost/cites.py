@@ -2,7 +2,8 @@
 
 Cada família ve una vegada al mes. Les hores que es proposen surten de la Configuració (dies
 d'atenció, obertura, tancament i cada quants minuts). A cada hora s'hi poden posar tantes famílies
-com calgui: no hi ha cap límit per franja.
+com calgui: no hi ha cap límit per franja. Les cites programades d'una família marquen fins quan
+dura el seu període: si no en té cap el mes vinent, cal revisar-ne l'expedient.
 """
 
 import calendar
@@ -11,7 +12,7 @@ from collections import Counter
 
 from django.utils import timezone
 
-from .models import Cita, Habitatge
+from .models import Cita
 
 NOMS_MESOS = ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre",
               "octubre", "novembre", "desembre"]
@@ -138,67 +139,6 @@ def graella_mes(any_, mes, config, cites):
             })
         setmanes.append(dies)
     return setmanes
-
-
-def proposta_mes(any_, mes, config, habitatges=None):
-    """Proposa una cita per a cada família activa que encara no en té cap aquest mes.
-
-    - Si el mes anterior tenia cita, es manté el mateix patró (p. ex. el 2n dimarts a les 10:15).
-    - Si no, es reparteixen entre els dies d'atenció amb menys famílies. Dins del dia s'omplen les hores
-      per ordre amb `families_per_hora` famílies cadascuna (si totes són plenes, a la que en té menys).
-    No hi ha límit de famílies per hora: només es reparteixen perquè no vinguin totes alhora.
-    Retorna [(habitatge, datetime naïf local o None, motiu)].
-    """
-    inici, final = rang_mes(any_, mes)
-    avui = timezone.localdate()
-    if habitatges is None:
-        habitatges = Habitatge.objects.filter(actiu=True).order_by("codi")
-    ja_tenen = set(Cita.objects.filter(data_hora__date__gte=inici, data_hora__date__lte=final)
-                   .exclude(estat=Cita.ANULLADA).values_list("habitatge_id", flat=True))
-    ant_any, ant_mes = mes_seguent(any_, mes, -1)
-    ant_inici, ant_final = rang_mes(ant_any, ant_mes)
-    anteriors = {}
-    for c in (Cita.objects.filter(data_hora__date__gte=ant_inici, data_hora__date__lte=ant_final)
-              .exclude(estat=Cita.ANULLADA).order_by("data_hora")):
-        anteriors.setdefault(c.habitatge_id, timezone.localtime(c.data_hora))
-
-    ocup = ocupacio(inici, final)
-    dies = [inici + datetime.timedelta(days=i) for i in range((final - inici).days + 1)]
-    dies = [d for d in dies if d >= avui and franges(config, d)]
-    per_dia = Counter({d: sum(v for k, v in ocup.items() if k.date() == d) for d in dies})
-
-    per_hora = max(1, config.families_per_hora or 1)
-
-    def hora_mes_buida(dia):
-        hores = franges(config, dia)
-        if not hores:
-            return None
-        lliures = [h for h in hores if ocup[datetime.datetime.combine(dia, h)] < per_hora]
-        if lliures:
-            return lliures[0]
-        return min(hores, key=lambda h: (ocup[datetime.datetime.combine(dia, h)], h))
-
-    sortida = []
-    for h in habitatges:
-        if h.pk in ja_tenen:
-            continue
-        triat, motiu = None, ""
-        ant = anteriors.get(h.pk)
-        if ant:
-            dia = dia_nesim(any_, mes, ant.isoweekday(), ordinal_setmana(ant.date()))
-            if dia in per_dia:
-                triat = datetime.datetime.combine(dia, ant.time().replace(second=0, microsecond=0))
-                motiu = "mateix patró que el mes anterior"
-        if not triat and per_dia:
-            dia = min(per_dia, key=lambda d: (per_dia[d], d))
-            triat, motiu = datetime.datetime.combine(dia, hora_mes_buida(dia)), "dia amb menys famílies"
-        if triat:
-            ocup[triat] += 1
-            per_dia[triat.date()] += 1
-        else:
-            motiu = "no queda cap dia d'atenció aquest mes"
-        sortida.append((h, triat, motiu))
-    return sortida
 
 
 def avisos_cita(config, data_hora, excepte=None):

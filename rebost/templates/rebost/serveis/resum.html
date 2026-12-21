@@ -37,7 +37,7 @@
     {% if n_sense_cita %}
     <div class="caixa">
       <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Sense cita aquest mes ({{ n_sense_cita }})</h2>
-        {% if perms.rebost.add_cita %}<a class="boto petit" href="{% url 'serveis_programar' %}">Programar-les</a>{% endif %}</div>
+        {% if perms.rebost.add_cita %}<a class="boto petit" href="{% url 'serveis_calendari' %}">Calendari</a>{% endif %}</div>
       <p style="margin:0">{% for h in sense_cita %}<a class="xip" href="{% url 'habitatge_detall' h.pk %}#cites">{{ h.codi }} · {{ h.nom_principal }}</a> {% endfor %}{% if n_sense_cita > sense_cita|length %}<span class="sec">i {{ n_sense_cita|add:"-12" }} més</span>{% endif %}</p>
     </div>
     {% endif %}
@@ -45,16 +45,16 @@
 
   <div class="pila">
     <div class="caixa">
-      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Revisions</h2>
-        <a class="boto secundari petit" href="{% url 'serveis_revisions' %}">Totes</a></div>
+      <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Cal revisar</h2>
+        <a class="boto secundari petit" href="{% url 'serveis_cites_families' %}">Famílies i cites</a></div>
       {% if revisions %}
       <ul class="llista-cites">
         {% for h in revisions %}
         <li><a class="qui" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a>
-          <span class="estat {% if h.data_revisio < avui %}perill{% else %}avis{% endif %}">{{ h.data_revisio|date:"j/n/Y" }}</span></li>
+          <span class="estat avis">{% if h.fi_cites %}Fins al {{ h.fi_cites|date:"j/n" }}{% else %}Sense cites{% endif %}</span></li>
         {% endfor %}
       </ul>
-      {% else %}<p style="margin:0"><span class="estat ok">✓ Cap revisió pendent</span></p>{% endif %}
+      {% else %}<p style="margin:0"><span class="estat ok">✓ Totes tenen cita el mes vinent</span></p>{% endif %}
     </div>
 
     {% if perms.rebost.view_cita %}

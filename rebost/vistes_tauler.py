@@ -153,7 +153,6 @@ def avisos_administracio(u, copies=None):
 def tauler(request):
     u = request.user
     avui = timezone.localdate()
-    config = Configuracio.actual()
     inici_mes = avui.replace(day=1)
 
     lliuraments_mes = Lliurament.objects.filter(estat=Lliurament.FINALITZAT, data_finalitzacio__date__gte=inici_mes)
@@ -162,8 +161,7 @@ def tauler(request):
     esgotats = actius.filter(estoc__lte=0).count()
     baixos = actius.filter(estoc__gt=0, estoc__lte=F("estoc_minim")).count()
     habitatges = Habitatge.objects.filter(actiu=True)
-    revisions = habitatges.filter(data_revisio__isnull=False,
-                                  data_revisio__lte=avui + datetime.timedelta(days=config.dies_avis_revisio)).count()
+    revisions = Habitatge.per_revisar().count()
 
     copies = _copies()
     avisos = avisos_administracio(u, copies)
@@ -179,7 +177,7 @@ def tauler(request):
     darrera = copies[0] if copies else None
     return render_tauler(request, "rebost/tauler/resum.html", "tauler", {
         "xifres": [
-            ("Famílies actives", habitatges.count(), f"{revisions} a revisar aviat" if revisions else "", "habitatges"),
+            ("Famílies actives", habitatges.count(), f"{revisions} sense cita el mes vinent" if revisions else "", "habitatges"),
             ("Lliuraments aquest mes", lliuraments_mes.count(),
              f"{lliuraments_mes.values('habitatge').distinct().count()} habitatges", "lliuraments"),
             ("Productes sota el mínim", baixos + esgotats, f"{esgotats} esgotats" if esgotats else "", "estoc"),
