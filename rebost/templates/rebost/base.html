@@ -23,6 +23,7 @@
   </script>
   <title>{% block titol %}{{ config.nom_programa }}{% endblock %} · {{ config.nom_entitat }}</title>
   <link rel="stylesheet" href="{% estatic 'rebost/estil.css' %}">
+  <script src="{% estatic 'rebost/desplacament.js' %}"></script>
   {% if config.color_principal and config.color_principal != "#2f6b45" %}<style>:root { --marca: {{ config.color_principal }}; }</style>{% endif %}
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%232f6b45'/><text x='8' y='12' font-size='10' text-anchor='middle' fill='white' font-family='sans-serif'>R</text></svg>">
 </head>
@@ -30,8 +31,10 @@
 {% if user.is_authenticated %}
 {% with r=request.resolver_match.url_name %}
 <header class="barra" id="barra">
-  {% block tornar %}{% endblock %}
-  <a class="marca" href="{% url 'inici' %}">{{ config.nom_programa }}</a>
+  <div class="barra-esquerra">
+    {% block tornar %}{% endblock %}
+    <a class="marca" href="{% url 'inici' %}">{{ config.nom_programa }}</a>
+  </div>
   <span class="qui-soc">{{ user.get_full_name|default:user.username }}</span>
   <button type="button" class="obrir-menu" id="obrir-menu" aria-expanded="false" aria-controls="menu">☰ Menú</button>
   <nav class="menu" id="menu" aria-label="Menú principal">
@@ -39,13 +42,34 @@
       <b>Menú</b>
       <button type="button" class="tancar-menu" id="tancar-menu" aria-label="Tancar el menú">✕ Tancar</button>
     </div>
-    {% for m in menu_principal %}<a class="nav{% if m.nomes_full %} nomes-full{% endif %}{% if m.actiu %} actiu{% endif %}" href="{% url m.url %}">{% include "rebost/_icona.html" with nom=m.icona %}<span>{{ m.text }}</span></a>
-    {% endfor %}
-    {% include "rebost/_tria_tema.html" with sufix="" %}
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-      <button type="submit" class="sortir">{% include "rebost/_icona.html" with nom="sortir" %}<span>Sortir <small>({{ user.get_full_name|default:user.username }})</small></span></button>
-    </form>
+    <div class="menu-general" role="group" aria-label="Pantalles d'ús general">
+      {% for m in menu_general %}<a class="nav{% if m.nomes_full %} nomes-full{% endif %}{% if m.actiu %} actiu{% endif %}" href="{% url m.url %}">{% include "rebost/_icona.html" with nom=m.icona %}<span>{{ m.text }}</span></a>
+      {% endfor %}
+    </div>
+    {% if menu_rol %}
+    <div class="menu-rol" role="group" aria-labelledby="menu-rol-nom">
+      <span class="menu-rol-nom" id="menu-rol-nom">Només per a alguns rols</span>
+      {% for m in menu_rol %}<a class="nav{% if m.nomes_full %} nomes-full{% endif %}{% if m.actiu %} actiu{% endif %}" href="{% url m.url %}">{% include "rebost/_icona.html" with nom=m.icona %}<span>{% if m.url == "tauler" %}Tauler<span class="llarg"> d'administració</span>{% else %}{{ m.text }}{% endif %}</span></a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="menu-compte">
+      {% include "rebost/_tria_tema.html" with sufix="" %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button type="submit" class="sortir">{% include "rebost/_icona.html" with nom="sortir" %}<span>Sortir <small>({{ user.get_full_name|default:user.username }})</small></span></button>
+      </form>
+    </div>
   </nav>
+  {# Ordinador: el compte (aparença i sortir) en un botó petit. Al mòbil és al menú a pantalla completa. #}
+  <details class="compte" id="compte">
+    <summary title="El vostre compte: aparença i sortir">{% include "rebost/_icona.html" with nom="usuaris" %}<span>{{ user.get_full_name|default:user.username }}</span></summary>
+    <div class="compte-cos">
+      {% include "rebost/_tria_tema.html" with sufix="-compte" %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button type="submit" class="sortir">{% include "rebost/_icona.html" with nom="sortir" %}<span>Sortir</span></button>
+      </form>
+    </div>
+  </details>
 </header>
 
 {# Barra inferior per als mòbils: les 4 pantalles principals i «Més» #}
@@ -66,7 +90,29 @@
     document.getElementById("obrir-menu").addEventListener("click", () => obre(!barra.classList.contains("obert")));
     document.getElementById("obrir-mes").addEventListener("click", () => obre(true));
     document.getElementById("tancar-menu").addEventListener("click", () => obre(false));
-    document.addEventListener("keydown", e => { if (e.key === "Escape") obre(false); });
+    // Ordinador: els menús sempre en una sola fila. Si no hi caben, la barra es va estrenyent per passos (estil.css,
+    // .estret-1 a .estret-4). Es mesura perquè cada persona té uns menús i un nom diferents.
+    const PASSOS = ["estret-1", "estret-2", "estret-3", "estret-4"];
+    const mobil = window.matchMedia("(max-width: 860px)");
+    function ajusta() {
+      barra.classList.remove(...PASSOS);
+      for (const pas of mobil.matches ? [] : PASSOS) {
+        if (barra.scrollWidth <= barra.clientWidth) break;
+        barra.classList.add(pas);
+      }
+      const nomesIcones = barra.classList.contains("estret-4");
+      barra.querySelectorAll("a.nav").forEach(a => { a.title = nomesIcones ? a.textContent.trim() : ""; });
+    }
+    ajusta();
+    window.addEventListener("resize", ajusta);
+    // El menú del compte es tanca en tocar a fora o amb Esc
+    const compte = document.getElementById("compte");
+    document.addEventListener("click", e => { if (compte.open && !compte.contains(e.target)) compte.open = false; });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      obre(false);
+      if (compte.open) { compte.open = false; compte.querySelector("summary").focus(); }
+    });
   })();
 </script>
 {% endif %}

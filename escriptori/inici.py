@@ -2,7 +2,8 @@
 
   EspaiRebost.exe                    engega el servidor i posa una icona al costat del rellotge
                                      (Obrir, adreces per a les tauletes, carpeta de dades,
-                                     actualitzacions, aturar). No obre cap finestra negra.
+                                     actualitzacions, engegar amb Windows, aturar). No obre
+                                     cap finestra negra.
       --inici-windows                (en engegar l'ordinador) no obre el navegador
       --sense-navegador              (després d'una actualització) tampoc
 
@@ -147,6 +148,7 @@ def engega():
     threading.Thread(target=servidor.run, name="servidor", daemon=True).start()
     print(f"En marxa: {local}  ·  tauletes: {', '.join(f'http://{ip}:{port}' for ip in ips_locals())}")
 
+    import inici_windows
     import pystray
     from icona import dibuixa
 
@@ -180,16 +182,35 @@ def engega():
             url = f"http://{ip}:{port}"
             yield pystray.MenuItem(url, lambda *_, u=url: webbrowser.open(u))
 
+    def canvia_inici(*_):
+        try:
+            inici_windows.posa(not inici_windows.actiu())
+            print(f"Engegar amb Windows: {'sí' if inici_windows.actiu() else 'no'}.", flush=True)
+        except OSError as e:
+            traceback.print_exc()
+            text = f"No s'ha pogut canviar si l'Espai Rebost s'engega amb Windows.\n\n{e}"
+            en_un_fil(lambda: missatge(text, error=True))()
+
+    class Icona(pystray.Icon):
+        def _on_notify(self, wparam, lparam):
+            """El menú es torna a fer cada cop que s'obre: les adreces poden haver canviat, i «Engegar amb
+            Windows» també es pot treure des de l'Administrador de tasques."""
+            if lparam == 0x0205:  # WM_RBUTTONUP
+                self.update_menu()
+            return super()._on_notify(wparam, lparam)
+
     menu = pystray.Menu(
         pystray.MenuItem("Obrir l'Espai Rebost", obre(), default=True),
         pystray.MenuItem("Adreces per a les tauletes", pystray.Menu(adreces)),
         pystray.MenuItem("Carpeta de dades", lambda *_: os.startfile(dades)),
         pystray.MenuItem("Actualitzacions…", obre("/tauler/actualitzacions/")),
+        pystray.MenuItem("Engegar amb Windows", canvia_inici, checked=lambda _: inici_windows.actiu(),
+                         visible=inici_windows.possible()),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(f"Versió {__version__}", None, enabled=False),
         pystray.MenuItem("Aturar l'Espai Rebost", en_un_fil(demana_aturar)),
     )
-    icona = pystray.Icon("EspaiRebost", dibuixa(64), f"Espai Rebost {__version__} · en marxa", menu)
+    icona = Icona("EspaiRebost", dibuixa(64), f"Espai Rebost {__version__} · en marxa", menu)
     actualitzacions.atura_programa = atura
     actualitzacions.inicia_comprovacio_periodica()
 

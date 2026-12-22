@@ -17,6 +17,7 @@
       {% else %}
         <label for="{{ camp.id_for_label }}">{{ camp.label|capfirst }}</label>
         {{ camp }}
+        {% if camp.name == "color_principal" %}<button type="button" class="boto secundari petit" id="color-defecte" data-color="{{ form.color_defecte }}">Tornar al color per defecte</button>{% endif %}
       {% endif %}
       {% if camp.help_text %}<div class="petit">{{ camp.help_text }}</div>{% endif %}
       {% for e in camp.errors %}<div class="error-camp">{{ e }}</div>{% endfor %}

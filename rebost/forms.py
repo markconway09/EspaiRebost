@@ -59,17 +59,30 @@ class HabitatgeForm(FormulariBase):
 class ProducteForm(FormulariBase):
     class Meta:
         model = Producte
-        fields = ["codi", "categoria", "nom", "unitat", "codi_barres", "actiu",
+        fields = ["categoria", "nom", "unitat", "codi_barres", "actiu",
                   "punts", "max_petit", "max_gran", "estoc_minim",
                   "conte_gluten", "conte_lactosa", "es_halal", "alergens"]
 
         widgets = {
-            "codi": forms.TextInput(attrs={"autocapitalize": "characters", "autocomplete": "off"}),
             "punts": forms.NumberInput(attrs={"min": 0, "step": "0.5", "inputmode": "decimal"}),
             "estoc_minim": forms.NumberInput(attrs={"min": 0, "inputmode": "numeric"}),
             "max_petit": forms.NumberInput(attrs={"min": 0, "inputmode": "numeric", "placeholder": "Sense límit"}),
             "max_gran": forms.NumberInput(attrs={"min": 0, "inputmode": "numeric", "placeholder": "Sense límit"}),
         }
+
+    # El codi es posa sol: o és un número nou de la categoria, o és una versió d'un producte que ja
+    # existeix (LE01 → LE01.6) i només s'escriu el que va després del punt. Per si de cas, també es pot
+    # escriure sencer a mà (l'última opció de la llista).
+    CODI_ACTUAL, CODI_NOU, CODI_MANUAL = "actual", "nou", "manual"
+    codi_de = forms.ChoiceField(label="codi", choices=[])
+    versio = forms.CharField(
+        label="versió (després del punt)", required=False, max_length=10,
+        widget=forms.TextInput(attrs={"autocapitalize": "characters", "autocomplete": "off"}),
+        help_text="Ex.: 6 per a un pack de 6, G per a la mida gran.")
+    codi_manual = forms.CharField(
+        label="codi escrit a mà", required=False, max_length=20,
+        widget=forms.TextInput(attrs={"autocapitalize": "characters", "autocomplete": "off"}),
+        help_text="El codi sencer, tal com ha de sortir a l'etiqueta. No pot ser el d'un altre producte.")
 
     # Només en crear un producte nou
     estoc_inicial = forms.IntegerField(
@@ -79,7 +92,7 @@ class ProducteForm(FormulariBase):
     origen = forms.ChoiceField(label="origen", required=False, choices=[])
 
     SECCIONS = [
-        ("Producte", ["categoria", "codi", "nom", "unitat", "codi_barres", "actiu"]),
+        ("Producte", ["categoria", "codi_de", "versio", "codi_manual", "nom", "unitat", "codi_barres", "actiu"]),
         ("Punts i límits", ["punts", "max_petit", "max_gran", "estoc_minim"]),
         ("Informació dietètica", ["conte_gluten", "conte_lactosa", "es_halal", "alergens"]),
     ]
@@ -89,8 +102,15 @@ class ProducteForm(FormulariBase):
         super().__init__(*args, **kwargs)
         config = Configuracio.actual()
         self.fields["origen"].choices = [("", "—")] + [(o, o) for o in config.llista_origens()]
-        self.fields["codi"].help_text = ("Es proposa automàticament segons la categoria. Per a una altra mida "
-                                         "d'un producte existent, afegiu-hi el sufix (ex.: LE01.6, LE01.P).")
+        self.altres = {str(p.pk): p for p in Producte.objects.exclude(pk=self.instance.pk)}
+        opcions = [(self.CODI_NOU, "Número nou")]
+        if self.instance.pk:
+            # En editar, el codi es manté si no es tria una altra cosa (ja és a les etiquetes de la prestatgeria)
+            opcions.insert(0, (self.CODI_ACTUAL, f"{self.instance.codi} (el codi actual)"))
+        opcions += [(pk, f"{p.codi} · {p.nom}") for pk, p in self.altres.items()]
+        self.fields["codi_de"].choices = opcions + [(self.CODI_MANUAL, "Escriure el codi a mà…")]
+        self.fields["codi_de"].help_text = ("Per a una altra versió d'un producte que ja existeix, "
+                                            "trieu-lo a la llista (ex.: LE01 → LE01.6).")
         self.fields["max_petit"].label = f"màxim habitatge petit (fins a {config.llindar_tram} persones)"
         self.fields["max_gran"].label = f"màxim habitatge gran ({config.llindar_tram + 1} o més persones)"
         if self.instance.pk:
@@ -99,28 +119,82 @@ class ProducteForm(FormulariBase):
         else:
             self.SECCIONS = self.SECCIONS_NOU
 
-    def clean_codi(self):
-        codi = self.cleaned_data["codi"].strip().upper()
-        if codi.endswith("."):
-            raise forms.ValidationError("Completeu el sufix de mida després del punt (ex.: LE01.6).")
-        return codi
+    @staticmethod
+    def _net(text, exemple):
+        text = text.strip().upper()
+        if text and not re.fullmatch(r"[A-Z0-9]([A-Z0-9.,-]*[A-Z0-9])?", text):
+            raise forms.ValidationError(f"Només lletres i números, sense espais ni accents (ex.: {exemple}).")
+        return text
+
+    # Si el camp està amagat (s'ha triat una altra opció), el que hi hagués quedat escrit no compta
+    def clean_versio(self):
+        if self.cleaned_data.get("codi_de") not in self.altres:
+            return ""
+        return self._net(self.cleaned_data["versio"].strip().lstrip("."), "6, G")
+
+    def clean_codi_manual(self):
+        if self.cleaned_data.get("codi_de") != self.CODI_MANUAL:
+            return ""
+        return self._net(self.cleaned_data["codi_manual"], "LE01.6")
+
+    def clean(self):
+        dades = super().clean()
+        categoria, tria = dades.get("categoria"), dades.get("codi_de")
+        if not categoria or not tria:
+            return dades
+        if tria == self.CODI_ACTUAL:
+            dades["codi"] = self.instance.codi
+        elif tria == self.CODI_NOU:
+            dades["codi"] = categoria.seguent_codi()
+        elif tria == self.CODI_MANUAL:
+            self._posa_codi("codi_manual", "", "Escriviu el codi.")
+        elif self.altres[tria].categoria_id != categoria.pk:
+            self.add_error("codi_de", "Trieu un producte de la mateixa categoria.")
+        else:
+            base = self.altres[tria].codi_base
+            self._posa_codi("versio", f"{base}.", f"Escriviu què va després del punt (ex.: {base}.6).")
+        return dades
+
+    def _posa_codi(self, camp, prefix, falta):
+        """El codi és el prefix i el que s'ha escrit al camp, si és vàlid i no el té cap altre producte."""
+        if camp not in self.cleaned_data:
+            return  # ja té el seu propi error
+        codi = prefix + self.cleaned_data[camp]
+        if not self.cleaned_data[camp]:
+            self.add_error(camp, falta)
+        elif len(codi) > Producte._meta.get_field("codi").max_length:
+            self.add_error(camp, f"El codi {codi} és massa llarg.")
+        elif Producte.objects.filter(codi__iexact=codi).exclude(pk=self.instance.pk).exists():
+            self.add_error(camp, f"Ja hi ha un producte amb el codi {codi}.")
+        else:
+            self.cleaned_data["codi"] = codi
+
+    def save(self, commit=True):
+        self.instance.codi = self.cleaned_data["codi"]
+        return super().save(commit)
 
 
 class ConfiguracioForm(FormulariBase):
+    color_defecte = Configuracio._meta.get_field("color_principal").default
+
     class Meta:
         model = Configuracio
         fields = ["nom_programa", "nom_entitat", "color_principal", "mode_fosc",
+                  "limitar_estoc", "limitar_maxim",
                   "llindar_tram", "infants_compten", "amagar_no_disponibles", "bloquejar_no_aptes",
                   "mostrar_habituals", "avis_poc_estoc", "periodicitat_defecte",
                   "dies_esgota_rapid", "dies_cobertura_compra", "origens"]
         widgets = {
             "color_principal": forms.TextInput(attrs={"type": "color"}),
             "mode_fosc": forms.CheckboxInput(attrs={"role": "switch"}),
+            "limitar_estoc": forms.CheckboxInput(attrs={"role": "switch"}),
+            "limitar_maxim": forms.CheckboxInput(attrs={"role": "switch"}),
             "origens": forms.Textarea(attrs={"rows": 6}),
         }
 
     SECCIONS = [
         ("Nom i aparença", ["nom_programa", "nom_entitat", "color_principal", "mode_fosc"]),
+        ("Límits de la cistella", ["limitar_estoc", "limitar_maxim"]),
         ("Tenda i límits", ["llindar_tram", "infants_compten", "amagar_no_disponibles", "bloquejar_no_aptes",
                             "mostrar_habituals", "avis_poc_estoc"]),
         ("Famílies", ["periodicitat_defecte"]),
@@ -181,8 +255,9 @@ TramsFormSet = forms.modelformset_factory(
 # Camps de la configuració que surten a cada pàgina del tauler
 PAGINES_CONFIG = {
     "general": [("Nom i aparença", ["nom_programa", "nom_entitat", "color_principal", "mode_fosc"])],
-    "tenda": [("Tenda i límits", ["llindar_tram", "infants_compten", "amagar_no_disponibles",
-                                  "bloquejar_no_aptes", "mostrar_habituals", "avis_poc_estoc"])],
+    "tenda": [("Límits de la cistella", ["limitar_estoc", "limitar_maxim"]),
+              ("Tenda", ["llindar_tram", "infants_compten", "amagar_no_disponibles",
+                         "bloquejar_no_aptes", "mostrar_habituals", "avis_poc_estoc"])],
     "families": [("Famílies noves", ["periodicitat_defecte"])],
     "cataleg": [("Entrades d'estoc", ["origens"]),
                 ("Informes", ["dies_esgota_rapid", "dies_cobertura_compra"])],

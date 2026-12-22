@@ -99,7 +99,7 @@ dates no van xifrats (calen per obrir l'expedient i calcular els períodes). La 
 - `rebost/primera.py`: primera configuració (crear l'administrador o importar dades)
 - `rebost/actualitzacions.py`: comprovar, descarregar, verificar i instal·lar versions noves
 - `rebost/management/commands/`: ordres (`carregar_dades_inicials`, `dades_demo`, `buidar_dades`, `copia_seguretat`, `importar_families`)
-- `escriptori/`: el programa de Windows (`inici.py`: servidor i icona; `construir.py`: PyInstaller i Inno Setup;
+- `escriptori/`: el programa de Windows (`inici.py`: servidor i icona; `inici_windows.py`: engegar amb Windows; `construir.py`: PyInstaller i Inno Setup;
   `installador.iss`; `signatura.py`: signatura de les actualitzacions)
 - `.github/workflows/`: proves a cada canvi i publicació de versions
 

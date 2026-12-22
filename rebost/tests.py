@@ -92,6 +92,55 @@ class ReglesTest(Base):
         self.llet.refresh_from_db()
         self.assertEqual(self.llet.estoc, 81)
 
+    def test_limits_que_es_fan_complir(self):
+        """Tauler › Tenda i límits: amb els interruptors activats, l'estoc i el màxim impedeixen afegir-ne."""
+        config = Configuracio.actual()
+        l = Lliurament.objects.create(habitatge=self.hab)
+
+        config.limitar_maxim = True
+        config.save()
+        l.posar_quantitat(self.llet, 18)
+        with self.assertRaisesMessage(ErrorLliurament, "Supera el màxim"):
+            l.posar_quantitat(self.llet, 19)
+        with self.assertRaisesMessage(ErrorLliurament, "no correspon"):
+            l.posar_quantitat(self.pizza, 1)  # màxim 0
+
+        # L'estoc es pot fer complir sense fer complir el màxim
+        config.limitar_maxim, config.limitar_estoc = False, True
+        config.save()
+        Producte.objects.filter(pk=self.llet.pk).update(estoc=20)
+        self.llet.refresh_from_db()
+        self.assertTrue(l.posar_quantitat(self.llet, 20))  # supera el màxim: només avisa
+        with self.assertRaisesMessage(ErrorLliurament, "només en queden 20"):
+            l.posar_quantitat(self.llet, 21)
+
+        # Mentrestant una altra família se n'endú: no es pot finalitzar fins que se'n treguin, i treure'n sempre es pot
+        Producte.objects.filter(pk=self.llet.pk).update(estoc=5)
+        self.llet.refresh_from_db()
+        with self.assertRaisesMessage(ErrorLliurament, "només en queden 5"):
+            l.finalitzar()
+        l.refresh_from_db()
+        self.assertEqual(l.estat, Lliurament.OBERT)
+        l.posar_quantitat(self.llet, 10)
+        l.posar_quantitat(self.llet, 5)
+        l.finalitzar()
+        self.llet.refresh_from_db()
+        self.assertEqual((self.llet.estoc, self.llet.recomptar), (0, False))
+        nou = Lliurament.objects.create(habitatge=self.hab)
+        with self.assertRaisesMessage(ErrorLliurament, "No queda estoc"):
+            nou.posar_quantitat(self.llet, 1)
+
+        # El màxim compta el que ja s'ha endut aquest període (5), i també es mira en finalitzar
+        Producte.objects.filter(pk=self.llet.pk).update(estoc=100)
+        self.llet.refresh_from_db()
+        nou.posar_quantitat(self.llet, 14)
+        config.limitar_maxim = True
+        config.save()
+        with self.assertRaisesMessage(ErrorLliurament, "Supera el màxim"):
+            nou.finalitzar()
+        nou.posar_quantitat(self.llet, 13)
+        nou.finalitzar()
+
     def test_maxim_es_per_periode(self):
         l = Lliurament.objects.create(habitatge=self.hab)
         l.posar_quantitat(self.llet, 10)
@@ -251,9 +300,12 @@ class VistesTest(Base):
             self.assertContains(r, "Marta Martínez")
 
     def test_flux_tenda(self):
+        resum = reverse("familia_resum", args=[self.hab.pk])
         r = self.client.get(reverse("inici"), {"q": "001"})
-        self.assertRedirects(r, reverse("botiga", args=[self.hab.pk]))
-        self.client.get(r.url)
+        self.assertContains(r, f'data-triada="{resum}"')  # Retorn obre el resum, no la cistella
+        self.assertContains(self.client.get(resum), reverse("botiga", args=[self.hab.pk]))
+        self.assertFalse(Lliurament.objects.exists())
+        self.client.get(reverse("botiga", args=[self.hab.pk]))
         lliu = Lliurament.objects.get(habitatge=self.hab, estat=Lliurament.OBERT)
         url = reverse("api_quantitat", args=[lliu.pk])
         r = self.client.post(url, {"codi": "le01.1", "suma": 1}, content_type="application/json")
@@ -318,18 +370,65 @@ class VistesTest(Base):
         Producte.objects.create(codi="LE07.G", categoria=self.cat, nom="Aigua", unitat="1,5 l")
         self.assertEqual(self.cat.seguent_codi(), "LE08")
         r = self.client.get(reverse("producte_nou"), {"categoria": "LE"})
-        self.assertContains(r, 'value="LE08"')
+        self.assertContains(r, '"seguent": "LE08"')
+        self.assertContains(r, '<option value="nou">Número nou</option>', html=True)
         r = self.client.post(reverse("producte_nou"), {
-            "categoria": self.cat.pk, "codi": "le08", "nom": "Llet d'avena", "unitat": "1 litre",
+            "categoria": self.cat.pk, "codi_de": "nou", "nom": "Llet d'avena", "unitat": "1 litre",
             "punts": "1.5", "estoc_minim": 0, "actiu": "on", "estoc_inicial": 10, "origen": "Donació",
             "i_un_altre": "1"})
         self.assertRedirects(r, reverse("producte_nou") + "?categoria=LE", fetch_redirect_response=False)
         p = Producte.objects.get(codi="LE08")
         self.assertEqual((p.estoc, p.punts), (10, Decimal("1.5")))
         self.assertEqual(self.cat.seguent_codi(), "LE09")
-        # Nova mida a partir d'un producte existent: copia les dades i el codi base
+        # Nova mida a partir d'un producte existent: copia les dades i ja surt triat a la llista de codis
         r = self.client.get(reverse("producte_nou"), {"basat_en": p.pk})
-        self.assertContains(r, 'value="LE08."')
+        self.assertContains(r, f'<option value="{p.pk}" selected>LE08 · Llet d&#x27;avena</option>', html=True)
+
+    def test_producte_com_a_versio_d_un_altre(self):
+        altra = Categoria.objects.create(codi="CL", nom="Conserves")
+        dades = {"categoria": self.cat.pk, "codi_de": self.llet.pk, "nom": "Llet", "unitat": "Pack",
+                 "punts": "3", "estoc_minim": 0, "actiu": "on"}
+        url = reverse("producte_nou")
+
+        def error(camp, **canvis):
+            total = Producte.objects.count()
+            r = self.client.post(url, {**dades, **canvis})
+            self.assertEqual(r.status_code, 200)
+            self.assertIn(camp, r.context["form"].errors)
+            self.assertEqual(Producte.objects.count(), total)
+
+        error("versio")                              # cal dir què va després del punt
+        error("versio", versio=".")
+        error("versio", versio="1")                  # LE01.1 ja existeix
+        error("versio", versio="pack 6")
+        error("versio", versio="6.")
+        error("codi_de", versio="6", categoria=altra.pk)
+        error("codi_de", versio="6", codi_de="LE99")
+        # Escrit a mà (l'última opció): cal que hi sigui, que sigui vàlid i que no el tingui cap altre producte
+        self.assertEqual(self.client.get(url).context["form"].fields["codi_de"].choices[-1][0], "manual")
+        error("codi_manual", codi_de="manual")
+        error("codi_manual", codi_de="manual", codi_manual="le01.1")
+        error("codi_manual", codi_de="manual", codi_manual="LE 50")
+        self.client.post(url, {**dades, "codi_de": "manual", "codi_manual": " le50.x "})
+        Producte.objects.get(codi="LE50.X").delete()
+        # El codi surt del codi base (LE01.1 → LE01), no de la versió triada
+        self.client.post(url, {**dades, "versio": ".g"})
+        p = Producte.objects.get(codi="LE01.G")
+
+        # En editar, el codi es manté si no es tria una altra cosa
+        url = reverse("producte_editar", args=[p.pk])
+        r = self.client.get(url)
+        self.assertEqual(r.context["form"]["codi_de"].value() or "actual", "actual")
+        self.assertNotContains(r, f'<option value="{p.pk}">')
+        self.client.post(url, {**dades, "codi_de": "actual", "nom": "Llet sencera"})
+        p.refresh_from_db()
+        self.assertEqual((p.codi, p.nom), ("LE01.G", "Llet sencera"))
+        self.client.post(url, {**dades, "versio": "12"})
+        p.refresh_from_db()
+        self.assertEqual(p.codi, "LE01.12")
+        self.client.post(url, {**dades, "codi_de": "nou", "versio": "pack 6", "codi_manual": "a b"})  # amagats: no compten
+        p.refresh_from_db()
+        self.assertEqual(p.codi, "LE02")
 
     def test_moviment_rapid(self):
         url = reverse("moviment_rapid")
@@ -375,13 +474,38 @@ class VistesTest(Base):
         self.llet.refresh_from_db()
         self.assertEqual(self.llet.categoria, nova)
 
+    def test_menu_general_i_de_rol(self):
+        def menus(usuari):
+            self.client.force_login(usuari)
+            c = self.client.get(reverse("estoc")).context
+            return [[m["url"] for m in c[k] if not m["nomes_full"]] for k in ("menu_general", "menu_rol")]
+
+        general = ["inici", "calendari", "lliuraments", "estoc"]
+        admin = User.objects.create_superuser("cap", password="x")
+        self.assertEqual(menus(admin), [general, ["serveis", "informes", "tauler"]])
+        voluntari = User.objects.create_user("vol", password="x")
+        permisos.aplicar(voluntari, "voluntariat")
+        self.assertEqual(menus(voluntari), [general, []])
+        self.assertNotContains(self.client.get(reverse("estoc")), 'class="menu-rol"')
+
+    def test_color_per_defecte(self):
+        self.client.force_login(User.objects.create_superuser("cap", password="x"))
+        Configuracio.objects.update_or_create(pk=Configuracio.actual().pk, defaults={"color_principal": "#aa0000"})
+        self.assertContains(self.client.get(reverse("tauler_general")), 'data-color="#2f6b45"')
+        self.assertNotContains(self.client.get(reverse("tauler_tenda")), "color-defecte")
+
     def test_configuracio(self):
         r = self.client.post(reverse("tauler_general"), {
             "seccio": "config", "nom_programa": "Rebost", "nom_entitat": "Prova", "color_principal": "#aa0000"})
         self.assertRedirects(r, reverse("tauler_general"))
         r = self.client.post(reverse("tauler_tenda"), {
-            "seccio": "config", "llindar_tram": 3, "avis_poc_estoc": 2, "amagar_no_disponibles": "on"})
+            "seccio": "config", "llindar_tram": 3, "avis_poc_estoc": 2, "amagar_no_disponibles": "on",
+            "limitar_estoc": "on"})
         self.assertRedirects(r, reverse("tauler_tenda"))
+        c = Configuracio.actual()
+        self.assertEqual((c.limitar_estoc, c.limitar_maxim), (True, False))
+        dades = self.client.get(reverse("botiga", args=[self.hab.pk])).context["dades"]
+        self.assertEqual((dades["limitar_estoc"], dades["limitar_maxim"]), (True, False))
         r = self.client.post(reverse("tauler_cataleg"), {
             "seccio": "config", "dies_esgota_rapid": 10, "dies_cobertura_compra": 20, "origens": "Donació\nMercat"})
         self.assertRedirects(r, reverse("tauler_cataleg"))
@@ -537,6 +661,62 @@ class TresVistesTest(Base):
         permisos.aplicar(self.vol, "voluntariat")
         self.ss = User.objects.create_user("ss", password="prova12345")
         permisos.aplicar(self.ss, "serveis")
+
+    def test_resum_de_la_familia_segons_el_rol(self):
+        self.hab.telefon = "600111222"
+        self.hab.save()
+        resum, cistella = (reverse(n, args=[self.hab.pk]) for n in ("familia_resum", "botiga"))
+        fitxa = reverse("habitatge_detall", args=[self.hab.pk])
+        self.assertEqual(self.client.get(resum).status_code, 302)  # sense sessió
+
+        # Voluntariat: la cistella, però ni el telèfon ni la fitxa
+        self.client.force_login(self.vol)
+        r = self.client.get(resum)
+        self.assertContains(r, cistella)
+        self.assertContains(r, "Properes cites")
+        self.assertNotContains(r, "600111222")
+        self.assertNotContains(r, fitxa)
+        # Serveis Socials: el telèfon i la fitxa, però no la cistella
+        self.client.force_login(self.ss)
+        r = self.client.get(resum)
+        self.assertContains(r, "600111222")
+        self.assertContains(r, fitxa)
+        self.assertNotContains(r, cistella)
+        self.assertContains(self.client.get(reverse("inici"), {"q": "001"}), f'data-triada="{resum}"')
+        # Només estoc: ni el cercador ni el resum
+        magatzem = User.objects.create_user("mag", password="x")
+        permisos.aplicar(magatzem, "voluntariat", ["estoc"])
+        self.client.force_login(magatzem)
+        self.assertEqual(self.client.get(resum).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("inici"), {"q": "001"}), 'id="resultats-hab"')
+
+        # Els noms de les cites d'avui i de les que cal revisar també obren el resum, i els botons hi continuen
+        self.client.force_login(self.ss)
+        r = self.client.get(reverse("inici"))
+        self.assertContains(r, f'class="nom-familia" data-familia="{resum}"', count=1)  # cal revisar
+        Cita.objects.create(habitatge=self.hab, data_hora=timezone.now())
+        self.assertContains(self.client.get(reverse("inici")), f'class="nom-familia" data-familia="{resum}"', count=1)
+        self.client.force_login(self.vol)
+        r = self.client.get(reverse("inici"))
+        self.assertContains(r, f'class="nom-familia" data-familia="{resum}"', count=1)
+        self.assertContains(r, f'<a class="boto petit" href="{cistella}">Atendre</a>')
+        # Amb el calendari però sense tenda ni famílies, el nom és només text
+        permisos.aplicar(magatzem, "voluntariat", ["calendari"])
+        self.client.force_login(User.objects.get(pk=magatzem.pk))
+        r = self.client.get(reverse("inici"))
+        self.assertContains(r, self.hab.nom_principal)
+        self.assertNotContains(r, "data-familia=")
+
+        # Una família inactiva: Serveis Socials la veu, la tenda no
+        self.hab.actiu = False
+        self.hab.save()
+        self.client.force_login(self.vol)
+        self.assertEqual(self.client.get(resum).status_code, 403)
+        r = self.client.get(reverse("inici"), {"q": "001"})
+        self.assertContains(r, "Inactiu")
+        self.assertNotContains(r, resum)
+        self.client.force_login(self.ss)
+        self.assertContains(self.client.get(resum), "Inactiu")
 
     def test_voluntariat(self):
         self.client.force_login(self.vol)

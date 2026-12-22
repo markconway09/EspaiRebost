@@ -20,11 +20,14 @@ En marcar cada producte, el programa:
   afegir igualment: l'estoc queda en negatiu i el producte es marca per recomptar,
 - **avisa** si se supera el màxim d'unitats per família, o si el producte no és apte (halal, gluten, lactosa, al·lèrgies).
 
+A *Tauler › Tenda i límits* es pot triar que l'estoc i el màxim per família **es facin complir**: llavors no es poden
+posar a la cistella més unitats de les que toquen.
+
 Cada persona només veu el que li permet el seu rol.
 
 ## Pantalles
 
-- **Inici**: el que cadascú necessita a mà segons el seu rol: obrir l'expedient d'una família i fer el lliurament,
+- **Inici**: el que cadascú necessita a mà segons el seu rol: cercar una família pel codi o el nom, veure'n el resum i anar a la cistella,
   les famílies citades avui, les cistelles en curs, les revisions pendents, l'estoc que s'acaba o cal recomptar, avisos
   i dreceres.
 - **Calendari**: les famílies citades cada dia, amb «Atendre» i «No s'ha presentat».
@@ -56,6 +59,8 @@ Cada persona pot triar el mode **clar**, **fosc** o **automàtic**.
 
 - Cada **categoria** té un codi (LE, CL…): en escriure'l a la tauleta, s'obre aquella categoria.
 - Cada **producte** té un codi (LE01.6…): en escriure'l, s'afegeix una unitat a la cistella.
+  El codi es posa sol: un número nou de la categoria o, si és una versió d'un producte que ja hi és, el mateix número
+  amb un punt i el que s'hi escrigui (LE01 → LE01.6). Si cal, també es pot escriure a mà.
   També es pot llegir el codi de barres de l'envàs amb una pistola lectora.
 - Cada **família** té un número d'expedient (001, 002…). Se'ls pot donar una targeta impresa amb les properes cites.
 - La **revisió de l'expedient** no es posa a mà: cal revisar una família quan ja no té cap cita programada.
@@ -80,7 +85,7 @@ Cada persona pot triar el mode **clar**, **fosc** o **automàtic**.
 5. Creeu un usuari per a cada persona a *Tauler › Usuaris*.
 
 El programa s'engega sol en encendre l'ordinador i no obre cap finestra: només hi ha una **icona verda amb una R**
-al costat del rellotge, des d'on es pot obrir o aturar.
+al costat del rellotge, des d'on es pot obrir o aturar, i triar si s'engega sol o no (*Engegar amb Windows*).
 
 ## Actualitzar
 

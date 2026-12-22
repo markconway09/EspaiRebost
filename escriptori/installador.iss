@@ -47,6 +47,8 @@ Name: "escriptori"; Description: "Icona a l'escriptori"
 [InstallDelete]
 ; Es treu la versió anterior del programa (no les dades) perquè no hi quedin fitxers vells.
 Type: filesandordirs; Name: "{app}\_internal"
+; Si en tornar a instal·lar es desmarca «Engegar sol», es treu la drecera que hi hagués.
+Type: files; Name: "{userstartup}\Espai Rebost.lnk"; Tasks: not inici; Check: not WizardSilent
 
 [Files]
 Source: "..\dist\EspaiRebost\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -57,7 +59,9 @@ Name: "{group}\Còpia de seguretat"; Filename: "{app}\EspaiRebost-ordres.exe"; P
 Name: "{group}\Canviar una contrasenya"; Filename: "{app}\EspaiRebost-ordres.exe"; Parameters: "contrasenya"
 Name: "{group}\Carpeta de dades"; Filename: "{localappdata}\EspaiRebost"
 Name: "{userdesktop}\Espai Rebost"; Filename: "{app}\EspaiRebost.exe"; Tasks: escriptori
-Name: "{userstartup}\Espai Rebost"; Filename: "{app}\EspaiRebost.exe"; Parameters: "--inici-windows"; Tasks: inici
+Name: "{userstartup}\Espai Rebost"; Filename: "{app}\EspaiRebost.exe"; Parameters: "--inici-windows"; Tasks: inici; Check: PosaInici
+; La mateixa drecera, per copiar-la des del menú de la icona («Engegar amb Windows», escriptori\inici_windows.py).
+Name: "{app}\inici-windows"; Filename: "{app}\EspaiRebost.exe"; Parameters: "--inici-windows"
 
 [Dirs]
 Name: "{localappdata}\EspaiRebost"; Flags: uninsneveruninstall
@@ -71,6 +75,7 @@ Filename: "{app}\EspaiRebost.exe"; Description: "Engegar l'Espai Rebost ara"; Fl
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM EspaiRebost.exe"; Flags: runhidden; RunOnceId: "AturarPrograma"
 
 [UninstallDelete]
+Type: files; Name: "{userstartup}\Espai Rebost.lnk"
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Code]
@@ -81,6 +86,9 @@ const
 
 var
   EsborrarDades: Boolean;
+  { «Engegar sol» també es tria des del menú de la icona: en actualitzar mana el que hi ha ara, no el que
+    es va marcar en instal·lar. Es mira abans de tocar res. }
+  Actualitza, IniciaSol, TasquesPosades: Boolean;
 
 function TrosVersio(var S: String): Integer;
 var
@@ -115,7 +123,9 @@ var
   Anterior: String;
 begin
   Result := True;
-  if RegQueryStringValue(HKCU, ClauDesinstal, 'DisplayVersion', Anterior) and
+  Actualitza := RegQueryStringValue(HKCU, ClauDesinstal, 'DisplayVersion', Anterior);
+  IniciaSol := FileExists(ExpandConstant('{userstartup}\Espai Rebost.lnk'));
+  if Actualitza and
      (ComparaVersions(Anterior, '{#Versio}') > 0) then
   begin
     if WizardSilent() then
@@ -125,6 +135,24 @@ begin
         'Una versió antiga no pot obrir dades que ja ha fet servir una de més nova: després caldrà restaurar ' +
         'una còpia de seguretat feta abans d''actualitzar.' + #13#10#13#10 + 'Voleu continuar igualment?',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
+{ En una actualització en silenci no es torna a posar la drecera si s'havia tret des del menú de la icona. }
+function PosaInici(): Boolean;
+begin
+  Result := IniciaSol or not (Actualitza and WizardSilent());
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  { Només el primer cop: si es torna enrere, es respecta el que s'hagi marcat. }
+  if (CurPageID = wpSelectTasks) and Actualitza and not TasquesPosades then begin
+    TasquesPosades := True;
+    if IniciaSol then
+      WizardSelectTasks('inici')
+    else
+      WizardSelectTasks('!inici');
   end;
 end;
 

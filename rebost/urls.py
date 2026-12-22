@@ -7,6 +7,7 @@ urlpatterns = [
     path("", views.inici, name="inici"),
     path("sense-permisos/", views.sense_permisos, name="sense_permisos"),
     path("aparenca/", views.canviar_tema, name="canviar_tema"),
+    path("families/<int:habitatge_id>/resum/", views.familia_resum, name="familia_resum"),
 
     # Tenda
     path("tenda/habitatge/<int:habitatge_id>/", views.botiga, name="botiga"),

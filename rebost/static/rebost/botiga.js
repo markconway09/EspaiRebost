@@ -1,5 +1,6 @@
 // Pantalla de tenda: el voluntari acompanya l'habitatge i marca els productes.
-// El servidor és qui decideix (punts i estoc); el màxim per habitatge només és un recordatori.
+// El servidor és qui decideix. L'estoc i el màxim per habitatge només són un avís, si no és que
+// Tauler › Tenda i límits diu que s'han de fer complir (dades.limitar_estoc i dades.limitar_maxim).
 (function () {
   "use strict";
 
@@ -81,13 +82,19 @@
     return envia({ producte: p.id, suma: n });
   }
 
-  // Unitats que encara es poden afegir d'un producte segons els punts. Ni l'estoc ni el màxim no
-  // bloquegen: si el programa diu que no en queda però n'hi ha al prestatge, l'estoc quedarà en negatiu
-  // i el producte es marcarà per recomptar.
-  function espaiDe(p) {
-    if (!(p.punts > 0)) return Infinity;
-    return Math.max(0, Math.floor(cistella.punts_restants / p.punts + 1e-9));
+  // Unitats que encara es poden afegir d'un producte i què ho limita: els punts i, si es fan complir,
+  // l'estoc i el màxim. Si l'estoc no es fa complir i el programa diu que no en queda però n'hi ha al
+  // prestatge, l'estoc quedarà en negatiu i el producte es marcarà per recomptar.
+  function limitDe(p) {
+    const q = aCistella(p.id);
+    const limits = [{ espai: Infinity, motiu: null }];
+    if (dades.limitar_maxim && p.maxim !== null) limits.push({ espai: p.maxim - p.agafades - q, motiu: "maxim" });
+    if (dades.limitar_estoc) limits.push({ espai: p.estoc - q, motiu: "estoc" });
+    if (p.punts > 0) limits.push({ espai: Math.floor(cistella.punts_restants / p.punts + 1e-9), motiu: "punts" });
+    limits.forEach(l => { l.espai = Math.max(0, l.espai); });
+    return limits.reduce((a, b) => (b.espai < a.espai ? b : a));
   }
+  const espaiDe = p => limitDe(p).espai;
 
   // Unitats per sobre del màxim per habitatge (0 si no el supera o no en té)
   function excesDe(p, q = aCistella(p.id)) {
@@ -153,7 +160,7 @@
 
   function filaProducte(p) {
     const q = aCistella(p.id);
-    const espai = espaiDe(p);
+    const { espai, motiu } = limitDe(p);
     const fila = document.createElement("div");
     fila.className = "prod" + (q > 0 ? " a-cistella" : "") + (q === 0 && espai === 0 ? " bloquejat" : "") +
                      (excesDe(p, q) > 0 ? " supera" : "") +
@@ -163,14 +170,20 @@
     // Una sola frase clara de l'estat, en lloc de dades tècniques
     let estat, to;
     const restenMax = p.maxim !== null ? p.maxim - p.agafades - q : null;
-    if (espai === 0) { estat = "No té prou punts"; to = "perill"; }
-    else if (p.maxim === 0) { estat = "No correspon a aquest habitatge"; to = "avis"; }
-    else if (restenMax !== null && restenMax < 0) { estat = `Supera el màxim (${p.maxim})`; to = "avis"; }
-    else if (restenMax === 0) { estat = `Ja té el màxim (${p.maxim})`; to = "avis"; }
-    else if (restenMax !== null) { estat = `Màxim recomanat: ${Math.min(espai, restenMax)} més`; to = "ok"; }
+    const toMax = dades.limitar_maxim ? "perill" : "avis";
+    if (espai === 0 && motiu === "punts") { estat = "No té prou punts"; to = "perill"; }
+    else if (p.maxim === 0) { estat = "No correspon a aquest habitatge"; to = toMax; }
+    else if (restenMax !== null && restenMax < 0) { estat = `Supera el màxim (${p.maxim})`; to = toMax; }
+    else if (restenMax === 0) { estat = `Ja té el màxim (${p.maxim})`; to = toMax; }
+    else if (restenMax !== null) {
+      estat = `${dades.limitar_maxim ? "Màxim" : "Màxim recomanat"}: ${espai ? Math.min(espai, restenMax) : restenMax} més`;
+      to = "ok";
+    }
     else { estat = "Sense límit"; to = "ok"; }
     const queden = p.estoc - q;
-    const avisEstoc = queden < 0 ? `Estoc en negatiu (${queden}): es marcarà per recomptar`
+    const sensEstoc = dades.limitar_estoc && queden <= 0;
+    const avisEstoc = sensEstoc ? (q === 0 ? "No en queda" : queden < 0 ? `Supera l'estoc (${p.estoc})` : "No en queden més")
+      : queden < 0 ? `Estoc en negatiu (${queden}): es marcarà per recomptar`
       : queden === 0 ? (q === 0 ? "El programa diu que no en queda" : "Segons el programa, no en queden més")
       : queden <= POC_ESTOC ? `Només en queden ${queden}` : "";
 
@@ -195,8 +208,8 @@
       info.appendChild(s);
     };
     afegeixSpan("punts-prod", `${fp(p.punts)} punts`);
-    afegeixSpan(`estat-prod ${to}`, estat);
-    if (avisEstoc) afegeixSpan("estat-prod avis", avisEstoc);
+    if (!(sensEstoc && to === "ok")) afegeixSpan(`estat-prod ${to}`, estat);  // si no en queda, no diu quants més en pot agafar
+    if (avisEstoc) afegeixSpan(`estat-prod ${sensEstoc ? "perill" : "avis"}`, avisEstoc);
     if (p.habitual > 0 && mode !== "habituals") afegeixSpan("estat neutre", "★ habitual");
     afegeixSpan("codi-prod", p.codi);
     const av = fila.querySelector(".avisos");

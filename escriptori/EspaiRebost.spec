@@ -23,7 +23,7 @@ dades += collect_data_files("django", include_py_files=True)
 
 moduls = (collect_submodules("rebost") + collect_submodules("configuracio")
           + collect_submodules("django") + collect_submodules("waitress") + collect_submodules("whitenoise") + collect_submodules("truststore")
-          + ["pystray._win32", "icona"])
+          + ["pystray._win32", "icona", "inici_windows"])
 
 a = Analysis(
     [str(ARREL / "escriptori" / "inici.py")],

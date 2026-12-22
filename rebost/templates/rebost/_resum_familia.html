@@ -1,0 +1,49 @@
+{% load rebost_extres %}{# Finestra d'Inici amb el resum d'una família (vista familia_resum) #}
+<div class="cap-resum">
+  <h2 id="resum-titol">{{ h.codi }} · {{ h.nom_principal }}</h2>
+  <button type="button" class="tancar" data-tanca aria-label="Tancar">✕</button>
+</div>
+{% if h.nom_suplent %}<div class="sec">Suplent: {{ h.nom_suplent }}</div>{% endif %}
+<div class="sec">{{ h.adults }} adult{{ h.adults|pluralize }}{% if h.seniors %} · {{ h.seniors }} sènior{{ h.seniors|pluralize }}{% endif %} · {{ h.nens }} nen{{ h.nens|pluralize }} · {{ h.infants }} infant{{ h.infants|pluralize }}</div>
+{% if perms.rebost.view_habitatge and h.telefon %}<div class="sec">Telèfon: {{ h.telefon }}</div>{% endif %}
+<div class="etiquetes-hab">
+  {% if not h.actiu %}<span class="estat neutre">Inactiu</span>{% endif %}
+  {% for e in h.especificitats %}<span class="estat avis">⚠ {{ e }}</span>{% endfor %}
+  {% if h.cal_revisio %}<span class="estat avis">Cal revisar l'expedient</span>{% endif %}
+</div>
+{% if h.comentaris %}<div class="nota-hab">📝 {{ h.comentaris|linebreaksbr }}</div>{% endif %}
+
+<div class="bloc">
+  <div class="xifres-punts">
+    <div><span class="sec">Disponibles</span><b>{{ disponibles|punts }}</b></div>
+    <div><span class="sec">Gastats</span><b>{{ gastats|punts }}</b></div>
+    <div><span class="sec">Assignats</span><b>{{ h.punts_periode }}</b></div>
+  </div>
+  <div class="nivell punts gruixut" role="progressbar" aria-label="Punts gastats" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ percent }}%"></i></div>
+  <div class="nivell-text"><span>Període {{ periode.0|date:"d/m" }}–{{ periode.1|date:"d/m" }}</span><span>{{ visites }} visit{{ visites|pluralize:"a,es" }}{% if darrera %} (darrera {{ darrera|date:"d/m/Y" }}){% endif %}</span></div>
+</div>
+
+{% if cites is not None %}
+<div class="bloc">
+  <h3>Properes cites</h3>
+  {% if cites %}<ul>{% for ct in cites %}
+    <li><b>{{ ct.data_hora|date:"D j/n/Y" }}</b> {{ ct.data_hora|time:"H:i" }}{% if ct.estat != "programada" %} <span class="estat {% if ct.estat == 'atesa' %}ok{% else %}perill{% endif %}">{{ ct.get_estat_display }}</span>{% endif %}</li>{% endfor %}
+  </ul>{% else %}<span class="sec">No té cap cita programada.</span>{% endif %}
+</div>
+{% endif %}
+
+{% if lliuraments %}
+<div class="bloc">
+  <h3>Darrers lliuraments</h3>
+  <ul>{% for l in lliuraments %}
+    <li><a href="{% url 'lliurament_detall' l.pk %}">{{ l.data_finalitzacio|date:"d/m/Y" }}</a> <span class="sec">{{ l.unitats|default:0 }} unitats · {{ l.punts|punts }} punts</span></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if pot_cistella or perms.rebost.view_habitatge %}
+<div class="accions-resum">
+  {% if pot_cistella %}<a class="boto" href="{% url 'botiga' h.pk %}" autofocus>{% if en_curs %}Continuar la cistella ({{ en_curs }} unitat{{ en_curs|pluralize:"s" }}){% else %}Anar a la cistella{% endif %}</a>{% endif %}
+  {% if perms.rebost.view_habitatge %}<a class="boto secundari" href="{% url 'habitatge_detall' h.pk %}"{% if not pot_cistella %} autofocus{% endif %}>Fitxa completa</a>{% endif %}
+</div>
+{% endif %}

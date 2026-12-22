@@ -7,8 +7,8 @@
 // amb els filtres i només se substitueix el bloc de resultats; el camp no perd el focus.
 // Botons de filtre: <button type="button" data-camp="estat" data-valor="actius"> amb un
 // <input type="hidden" name="estat"> dins el formulari.
-// Si el formulari té data-enviar="normal", la tecla Retorn l'envia de la manera habitual
-// (p. ex. per obrir directament l'expedient en escriure'n el codi).
+// En prémer Retorn (o el botó), quan els resultats ja són a la pàgina, el formulari rep l'esdeveniment
+// "cerca-enviada" (p. ex. per obrir la família de qui s'ha escrit el codi).
 (function () {
   "use strict";
 
@@ -34,6 +34,7 @@
         const nou = new DOMParser().parseFromString(html, "text/html").querySelector(selector);
         if (nou && actual) actual.replaceWith(nou);
         history.replaceState(null, "", url);
+        return true;
       } catch (e) {
         if (e.name !== "AbortError" && actual) actual.removeAttribute("aria-busy");
       }
@@ -55,11 +56,10 @@
       actualitza();
     }));
 
-    form.addEventListener("submit", ev => {
-      if (form.dataset.enviar === "normal") return;
+    form.addEventListener("submit", async ev => {
       ev.preventDefault();
       clearTimeout(temporitzador);
-      actualitza();
+      if (await actualitza()) form.dispatchEvent(new CustomEvent("cerca-enviada"));
     });
   });
 })();

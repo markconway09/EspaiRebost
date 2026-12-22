@@ -9,7 +9,7 @@
 {% if nou %}
 <div class="caixa" style="margin-bottom:1rem">
   {% if basat_en %}
-  <p style="margin:0">Nova mida de <b>{{ basat_en.nom }}</b> ({{ basat_en.unitat }} · {{ basat_en.codi }}). S'han copiat les dades: completeu el codi i la unitat.
+  <p style="margin:0">Nova mida de <b>{{ basat_en.nom }}</b> ({{ basat_en.unitat }} · {{ basat_en.codi }}). S'han copiat les dades: completeu la versió del codi i la unitat.
     <a href="{% url 'producte_nou' %}">Començar de zero</a></p>
   {% else %}
   <label for="basat-en" style="margin-top:0">És una altra mida d'un producte que ja existeix? <span class="sec">(opcional)</span></label>
@@ -61,34 +61,65 @@
 </div>
 
 {{ suggeriments|json_script:"suggeriments" }}
+{{ codis|json_script:"codis" }}
 {% endblock %}
 
 {% block scripts %}
 <script>
 (function () {
   const sug = JSON.parse(document.getElementById("suggeriments").textContent);
+  const codis = JSON.parse(document.getElementById("codis").textContent);
   const $ = id => document.getElementById(id);
-  const cat = $("id_categoria"), codi = $("id_codi");
-  const nou = {{ nou|yesno:"true,false" }};
-  let darrerSuggeriment = null;
+  const cat = $("id_categoria"), codiDe = $("id_codi_de"), versio = $("id_versio"), manual = $("id_codi_manual");
+  const codiActual = "{{ p.codi|escapejs }}";
 
-  // Codi automàtic segons la categoria: es posa el següent codi lliure, tret que el codi
-  // escrit ja sigui d'aquesta categoria (p. ex. una mida nova com LE01.6)
-  function proposaCodi() {
-    const s = sug[cat.value];
-    if (!s || !nou) return;
-    const actual = codi.value.trim().toUpperCase();
-    if (!actual || actual === darrerSuggeriment || !actual.startsWith(s.codi)) {
-      codi.value = s.seguent;
-      darrerSuggeriment = s.seguent;
-      codi.classList.add("auto");
-      setTimeout(() => codi.classList.remove("auto"), 900);
-    }
+  // Codi: un número nou de la categoria (per defecte), una versió d'un producte que ja existeix o,
+  // l'última opció, escrit a mà. A la llista només hi surten els productes de la categoria triada.
+  const opcioNou = codiDe.querySelector('option[value="nou"]'), opcioManual = codiDe.querySelector('option[value="manual"]');
+  const productes = [...codiDe.options].filter(o => codis[o.value]);
+  function omplCodis() {
+    const triat = codiDe.value, s = sug[cat.value];
+    opcioNou.textContent = s ? `Número nou (${s.seguent})` : "Número nou";
+    productes.forEach(o => o.remove());
+    productes.filter(o => codis[o.value].categoria === cat.value).forEach(o => opcioManual.before(o));
+    codiDe.value = triat;
+    if (codiDe.selectedIndex < 0) codiDe.selectedIndex = 0;
   }
-  cat.addEventListener("change", () => { proposaCodi(); pinta(); });
-  codi.addEventListener("input", () => { codi.value = codi.value.toUpperCase(); pinta(); });
-  if (nou && !codi.value) proposaCodi();
-  if (nou && codi.value.endsWith(".")) { codi.focus(); codi.setSelectionRange(codi.value.length, codi.value.length); }
+
+  // En triar un producte, cal escriure què va després del punt: LE01. + 6
+  const prefix = document.createElement("span"), caixa = document.createElement("span");
+  caixa.className = "camp-prefix"; prefix.className = "prefix";
+  versio.before(caixa); caixa.append(prefix, versio);
+  const campEscrit = () => codis[codiDe.value] ? versio : codiDe.value === "manual" ? manual : null;
+  function mostraCamps() {
+    [versio, manual].forEach(camp => {
+      const visible = camp === campEscrit();
+      camp.closest(".camp").hidden = !visible;
+      camp.required = visible;
+      camp.disabled = !visible;
+    });
+    const c = codis[codiDe.value];
+    prefix.textContent = c ? c.base + "." : "";
+    if (campEscrit() === manual && !manual.value) manual.value = codiActual;
+  }
+  function codiFinal() {
+    const c = codis[codiDe.value];
+    if (c) return `${c.base}.${versio.value || "…"}`;
+    if (codiDe.value === "manual") return manual.value || "…";
+    if (codiDe.value === "actual") return codiActual;
+    return sug[cat.value] ? sug[cat.value].seguent : "—";
+  }
+  cat.addEventListener("change", () => { omplCodis(); mostraCamps(); pinta(); });
+  codiDe.addEventListener("change", () => { mostraCamps(); pinta(); campEscrit()?.focus(); });
+  [versio, manual].forEach(camp => camp.addEventListener("input", () => {
+    const on = camp.selectionStart;
+    camp.value = camp.value.toUpperCase();
+    camp.setSelectionRange(on, on);
+    pinta();
+  }));
+  omplCodis();
+  mostraCamps();
+  if (campEscrit() && !campEscrit().value) campEscrit().focus();
 
   // Previsualització
   const camps = ["id_nom", "id_unitat", "id_punts", "id_max_petit", "id_max_gran",
@@ -104,7 +135,7 @@
   function pinta() {
     $("pv-nom").textContent = $("id_nom").value || "Nom del producte";
     $("pv-unitat").textContent = $("id_unitat").value ? " · " + $("id_unitat").value : "";
-    $("pv-codi").textContent = codi.value || "—";
+    $("pv-codi").textContent = codiFinal();
     const meta = [`${String($("id_punts").value || 0).replace(".", ",")} punts`];
     $("pv-meta").textContent = meta.join(" · ");
     const av = $("pv-avisos"); av.innerHTML = "";

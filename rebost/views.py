@@ -147,27 +147,27 @@ def inici(request):
         "lliuraments": "rebost.view_lliurament", "informes": PERMIS_INFORMES,
     }.items()}
 
-    # Cercador de famílies (tenda)
+    # Cercador de famílies: en triar-ne una s'obre el seu resum (familia_resum)
+    pot["cercar"] = pot["tenda"] or pot["families"]
     q = request.GET.get("q", "").strip()
-    resultats = None
-    en_directe = request.headers.get("X-Requested-With") == "cerca-viva"
-    if q and pot["tenda"]:
-        exacte = Habitatge.objects.filter(codi__iexact=q).first()
-        # En prémer Retorn amb un codi exacte, s'obre directament.
-        # Mentre s'escriu (cerca en directe) només es mostren els resultats.
-        if exacte and not en_directe:
-            return redirect("botiga", habitatge_id=exacte.pk)
-        resultats = Habitatge.objects.filter(pk__in=habitatges_que_coincideixen(q)) \
-            .order_by("-actiu", "codi")[:30]
-    if en_directe:
-        return render(request, "rebost/inici.html", {"q": q, "resultats": resultats, "pot": pot})
+    resultats = triada = None
+    if q and pot["cercar"]:
+        resultats = list(Habitatge.objects.filter(pk__in=habitatges_que_coincideixen(q))
+                         .order_by("-actiu", "codi")[:30])
+        for h in resultats:
+            h.es_pot_veure = pot_veure_familia(u, h)
+        # La que s'obre en prémer Retorn: la del codi exacte o, si només en surt una, aquesta
+        exactes = [h for h in resultats if h.codi.lower() == q.lower()]
+        triada = next((h for h in exactes or (resultats if len(resultats) == 1 else []) if h.es_pot_veure), None)
+    cerca = {"q": q, "resultats": resultats, "triada": triada, "pot": pot}
+    if request.headers.get("X-Requested-With") == "cerca-viva":
+        return render(request, "rebost/inici.html", cerca)
 
     config = Configuracio.actual()
     avui = timezone.localdate()
     inici_mes = avui.replace(day=1)
     xifres, avisos = [], []
-    ctx = {"q": q, "resultats": resultats, "pot": pot, "avui": avui, "salutacio": _salutacio(),
-           "pot_tauler": pot_entrar_tauler(u)}
+    ctx = {**cerca, "avui": avui, "salutacio": _salutacio(), "pot_tauler": pot_entrar_tauler(u)}
 
     if pot["tenda"] or pot["lliuraments"]:
         oberts = (Lliurament.objects.filter(estat=Lliurament.OBERT).select_related("habitatge", "voluntari")
@@ -191,6 +191,8 @@ def inici(request):
     if pot["cites"]:
         cites_avui = list(Cita.objects.filter(data_hora__date=avui).exclude(estat=Cita.ANULLADA)
                           .select_related("habitatge").order_by("data_hora"))
+        for ct in cites_avui:
+            ct.habitatge.es_pot_veure = pot_veure_familia(u, ct.habitatge)
         ctx["cites_avui"] = cites_avui
         ctx["url_calendari"] = reverse("serveis_calendari" if pot["families"] and not pot["tenda"] else "calendari")
         r = c.recompte(cites_avui)
@@ -239,6 +241,43 @@ def inici(request):
     avisos += [(to, text, reverse(url), boto) for to, text, url, boto in avisos_administracio(u)]
     ctx.update({"xifres": xifres, "avisos": avisos})
     return render(request, "rebost/inici.html", ctx)
+
+
+def pot_veure_familia(user, hab):
+    """Qui atén a la tenda només veu les famílies actives (les que pot atendre); qui pot veure els expedients, totes."""
+    return user.has_perm("rebost.view_habitatge") or (hab.actiu and user.has_perm(PERMIS_TENDA))
+
+
+@login_required
+def familia_resum(request, habitatge_id):
+    """Resum d'una família per a la finestra d'Inici. Cadascú hi veu el que li permeten els seus permisos: a la tenda,
+    el mateix que a la capçalera de la cistella; les cites, els lliuraments i les dades de contacte, qui en té permís.
+    No obre cap cistella: això només passa en anar-hi."""
+    u = request.user
+    hab = get_object_or_404(Habitatge, pk=habitatge_id)
+    if not pot_veure_familia(u, hab):
+        return HttpResponse("No teniu permís per veure aquesta família.", status=403,
+                            content_type="text/plain; charset=utf-8")
+    inici_p, final_p = hab.periode_actual()
+    gastats = hab.punts_gastats()
+    fets = hab.lliuraments.filter(estat=Lliurament.FINALITZAT).order_by("-data_finalitzacio")
+    ctx = {
+        "h": hab, "gastats": gastats, "disponibles": (hab.punts_periode or 0) - gastats,
+        "percent": min(100, round(gastats * 100 / hab.punts_periode)) if hab.punts_periode else 0,
+        "periode": (inici_p, final_p - datetime.timedelta(days=1)),
+        "visites": fets.count(), "darrera": fets.values_list("data_finalitzacio", flat=True).first(),
+        "pot_cistella": hab.actiu and u.has_perm(PERMIS_TENDA),
+    }
+    if ctx["pot_cistella"]:
+        ctx["en_curs"] = (LiniaLliurament.objects
+                          .filter(lliurament__habitatge=hab, lliurament__estat=Lliurament.OBERT)
+                          .aggregate(t=Sum("quantitat"))["t"] or 0)
+    if u.has_perm("rebost.view_cita"):
+        ctx["cites"] = hab.cites_properes()[:3]
+    if u.has_perm("rebost.view_lliurament"):
+        ctx["lliuraments"] = fets.annotate(unitats=Sum("linies__quantitat"),
+                                           punts=Sum(F("linies__quantitat") * F("linies__punts_unitat")))[:3]
+    return render(request, "rebost/_resum_familia.html", ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -334,6 +373,8 @@ def botiga(request, habitatge_id):
             "amagats": amagats,
             "avis_poc_estoc": config.avis_poc_estoc,
             "bloquejar_no_aptes": config.bloquejar_no_aptes,
+            "limitar_estoc": config.limitar_estoc,
+            "limitar_maxim": config.limitar_maxim,
             "categories": [{"codi": c.codi, "nom": c.nom, "color": c.color} for c in categories],
             "cistella": estat_cistella(lliu),
             "url_inici": reverse("inici"),

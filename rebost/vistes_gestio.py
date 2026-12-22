@@ -360,15 +360,15 @@ def producte_editar(request, producte_id=None):
         inicials = {}
         model = None
         if request.GET.get("basat_en"):
-            # Nova mida d'un producte existent: es copien les dades i el codi base
+            # Nova mida d'un producte existent: es copien les dades i el codi en serà una versió
             model = Producte.objects.filter(pk=request.GET["basat_en"]).first()
             if model:
                 inicials = {c: getattr(model, c) for c in CAMPS_COPIABLES}
-                inicials["codi"] = model.codi.split(".")[0] + "."
+                inicials["codi_de"] = str(model.pk)
         else:
             cat = Categoria.objects.filter(codi=request.GET.get("categoria", "")).first()
             if cat:
-                inicials = {"categoria": cat, "codi": cat.seguent_codi()}
+                inicials = {"categoria": cat}
         inicials["origen"] = request.session.get("darrer_origen", "")
         form = ProducteForm(request.POST or None, instance=p, initial=inicials)
 
@@ -393,6 +393,7 @@ def producte_editar(request, producte_id=None):
         "basat_en": model if nou else None,
         "suggeriments": {str(c.pk): {"codi": c.codi, "seguent": c.seguent_codi(), "color": c.color, "nom": c.nom}
                          for c in categories},
+        "codis": {pk: {"categoria": str(a.categoria_id), "base": a.codi_base} for pk, a in form.altres.items()},
         "productes_base": Producte.objects.filter(actiu=True).select_related("categoria") if nou else None,
     })
 

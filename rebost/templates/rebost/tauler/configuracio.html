@@ -65,3 +65,17 @@
 </section>
 {% endif %}
 {% endblock %}
+
+{% block scripts %}{% if pagina == "general" %}
+<script>
+  // Color per defecte: es posa al camp i s'aplica en desar, com la resta de la pàgina
+  (function () {
+    const boto = document.getElementById("color-defecte"), camp = document.getElementById("id_color_principal");
+    if (!boto || !camp) return;
+    const pinta = () => { boto.disabled = camp.value.toLowerCase() === boto.dataset.color; };
+    boto.addEventListener("click", () => { camp.value = boto.dataset.color; pinta(); });
+    camp.addEventListener("input", pinta);
+    pinta();
+  })();
+</script>
+{% endif %}{% endblock %}

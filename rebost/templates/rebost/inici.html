@@ -1,4 +1,5 @@
 {% extends "rebost/base.html" %}
+{% load static rebost_extres %}
 {% block titol %}Inici{% endblock %}
 {% block contingut %}
 <div class="cap-inici">
@@ -27,28 +28,25 @@
 </div>
 {% endif %}
 
-{% if pot.tenda %}
+{% if pot.cercar %}
 <div class="caixa">
-  <h2 style="margin-top:0">Tenda · obrir l'expedient d'una família</h2>
-  <form method="get" class="fila" data-cerca-viva="#resultats-hab" data-enviar="normal" autocomplete="off">
-    <div style="flex:4 1 260px">
-      <label for="q">Escriviu el codi o el nom</label>
-      <input type="search" id="q" name="q" value="{{ q }}" autofocus placeholder="Ex.: 001 o Masnou">
-    </div>
-    <div style="flex:1 1 120px"><button class="boto gran" type="submit">Obrir</button></div>
+  <h2 style="margin-top:0"><label for="q" style="display:inline;margin:0;font:inherit">Cercar una família</label></h2>
+  <form method="get" class="cerca-familia" id="cerca-familia" data-cerca-viva="#resultats-hab" autocomplete="off">
+    <input type="search" id="q" name="q" value="{{ q }}" autofocus placeholder="Codi o nom. Ex.: 001 o Masnou" enterkeyhint="search">
+    <button class="boto" type="submit">Cercar</button>
   </form>
 
-  <div id="resultats-hab">
+  <div id="resultats-hab"{% if triada %} data-triada="{% url 'familia_resum' triada.pk %}"{% endif %}>
   {% if resultats is not None %}
     {% if resultats %}
     <div class="llista-hab">
       {% for h in resultats %}
-      {% if h.actiu %}<a class="fila-hab" href="{% url 'botiga' h.pk %}">{% else %}<div class="fila-hab inactiu">{% endif %}
+      {% if h.es_pot_veure %}<button type="button" class="fila-hab{% if not h.actiu %} inactiu{% endif %}" data-familia="{% url 'familia_resum' h.pk %}">{% else %}<div class="fila-hab inactiu">{% endif %}
         <span class="codi-hab">{{ h.codi }}</span>
         <span class="nom-hab"><span><b>{{ h.nom_principal }}</b>{% if h.nom_suplent %}<span class="sec"> · {{ h.nom_suplent }}</span>{% endif %}</span>
           <span class="sec">{{ h.persones_total }} persones{% for e in h.especificitats %} · {{ e }}{% endfor %}</span></span>
-        {% if h.actiu %}<span class="boto petit">Obrir →</span>{% else %}<span class="estat neutre">Inactiu</span>{% endif %}
-      {% if h.actiu %}</a>{% else %}</div>{% endif %}
+        {% if h.actiu %}<span class="boto petit">Veure</span>{% else %}<span class="estat neutre">Inactiu</span>{% endif %}
+      {% if h.es_pot_veure %}</button>{% else %}</div>{% endif %}
       {% endfor %}
     </div>
     {% else %}
@@ -57,6 +55,7 @@
   {% endif %}
   </div>
 </div>
+<dialog class="dialeg familia" id="dialeg-familia" aria-labelledby="resum-titol"></dialog>
 {% endif %}
 
 {% if en_curs %}
@@ -83,7 +82,7 @@
       {% for ct in cites_avui %}
       <li class="{{ ct.estat }}">
         <span class="quan"><b>{{ ct.data_hora|time:"H:i" }}</b></span>
-        <span class="qui"><b>{{ ct.habitatge.codi }}</b> · {{ ct.habitatge.nom_principal }}{% for e in ct.habitatge.especificitats %} <span class="sec">· {{ e }}</span>{% endfor %}</span>
+        <span class="qui">{% if ct.habitatge.es_pot_veure %}<button type="button" class="nom-familia" data-familia="{% url 'familia_resum' ct.habitatge_id %}"><b>{{ ct.habitatge.codi }}</b> · {{ ct.habitatge.nom_principal }}</button>{% else %}<b>{{ ct.habitatge.codi }}</b> · {{ ct.habitatge.nom_principal }}{% endif %}{% for e in ct.habitatge.especificitats %} <span class="sec">· {{ e }}</span>{% endfor %}</span>
         <span class="estat {% if ct.estat == 'atesa' %}ok{% elif ct.estat == 'no_presentada' %}perill{% else %}neutre{% endif %}">{{ ct.get_estat_display }}</span>
         <span class="accions-fila">{% if ct.estat == "programada" and ct.habitatge.actiu and pot.tenda %}<a class="boto petit" href="{% url 'botiga' ct.habitatge_id %}">Atendre</a>{% elif pot.families %}<a class="boto secundari petit" href="{% url 'habitatge_detall' ct.habitatge_id %}">Fitxa</a>{% endif %}</span>
       </li>
@@ -102,7 +101,7 @@
     <ul class="llista-avisos">
       {% for h in revisions %}
       <li><span class="estat avis">Sense cites</span>
-        <a class="text-avis" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a></li>
+        <span class="text-avis"><button type="button" class="nom-familia" data-familia="{% url 'familia_resum' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</button></span></li>
       {% endfor %}
     </ul>
     {% else %}<p style="margin:0"><span class="estat ok">✓ Totes les famílies tenen cites</span></p>{% endif %}
@@ -144,4 +143,47 @@
   {% if perms.rebost.imprimir_etiquetes %}<a class="accio" href="{% url 'etiquetes_productes' %}">{% include "rebost/_icona.html" with nom="etiqueta" %}<span class="text-accio">Etiquetes de producte<span>Etiquetes de prestatgeria per imprimir</span></span></a>{% endif %}
   {% if pot_tauler %}<a class="accio" href="{% url 'tauler' %}">{% include "rebost/_icona.html" with nom="tauler" %}<span class="text-accio">Tauler d'administració<span>Configuració, usuaris, còpies i importar/exportar</span></span></a>{% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if pot.cercar %}
+<script>
+  // En triar una família (al cercador, a les cites d'avui o a les que cal revisar) o prémer Retorn amb el codi,
+  // s'obre el seu resum; des d'allà es va a la cistella
+  (function () {
+    const dialeg = document.getElementById("dialeg-familia"), camp = document.getElementById("q");
+    let desDelCercador = false;
+    async function obre(url, cercador) {
+      desDelCercador = cercador;
+      try {
+        const r = await fetch(url);
+        if (r.redirected) { location.reload(); return; }  // s'ha acabat la sessió
+        if (!r.ok) throw new Error(r.status);
+        dialeg.innerHTML = await r.text();
+      } catch (e) {
+        dialeg.innerHTML = '<div class="cap-resum"><h2 id="resum-titol">No s\'ha pogut obrir la família</h2>' +
+          '<button type="button" class="tancar" data-tanca aria-label="Tancar">✕</button></div><p>Torneu-ho a provar.</p>';
+      }
+      if (!dialeg.open) dialeg.showModal();
+    }
+    document.addEventListener("click", e => {
+      const fila = e.target.closest("[data-familia]");
+      if (fila) obre(fila.dataset.familia, !!fila.closest("#resultats-hab"));
+    });
+    document.getElementById("cerca-familia").addEventListener("cerca-enviada", () => {
+      const url = document.getElementById("resultats-hab").dataset.triada;
+      if (url) obre(url, true);
+    });
+    dialeg.addEventListener("click", e => {
+      const c = dialeg.getBoundingClientRect();
+      const fora = e.target === dialeg &&
+        (e.clientX < c.left || e.clientX > c.right || e.clientY < c.top || e.clientY > c.bottom);
+      if (fora || e.target.closest("[data-tanca]")) dialeg.close();
+    });
+    // Des del cercador, queda a punt per a la família següent; des d'una llista, el focus torna sol al nom triat
+    dialeg.addEventListener("close", () => { if (desDelCercador) { camp.focus(); camp.select(); } });
+    window.addEventListener("pagehide", () => { if (dialeg.open) dialeg.close(); });
+  })();
+</script>
+{% endif %}
 {% endblock %}

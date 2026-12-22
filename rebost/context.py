@@ -1,5 +1,5 @@
 """Variables per a totes les plantilles: la configuració (`config`), els menús segons els permisos
-de cada persona (`menu_principal`, `menu_serveis`) i si pot entrar al tauler (`pot_tauler`)."""
+de cada persona (`menu_general`, `menu_rol`, `menu_inferior`, `menu_serveis`) i si pot entrar al tauler (`pot_tauler`)."""
 
 from django.db.utils import OperationalError, ProgrammingError
 from django.utils.functional import SimpleLazyObject
@@ -16,18 +16,23 @@ def mostra_calendari_voluntariat(u):
     return _te(u, "view_cita") and (_te(u, "add_lliurament") or not _te(u, "view_habitatge"))
 
 
-# (url, text, icona, prova, noms d'url que el marquen com a actiu, només al menú complet)
+# (url, text, icona, prova, noms d'url que el marquen com a actiu, només al menú complet, de rol)
+# «De rol»: pantalles que no té el voluntariat per defecte. A la barra van a part, a la dreta, i el
+# Tauler d'administració (que s'afegeix al final) sempre és l'última.
 MENU_PRINCIPAL = [
-    ("inici", "Inici", "inici", lambda u: True, ("inici", "botiga", "sense_permisos"), False),
-    ("calendari", "Calendari", "calendari", mostra_calendari_voluntariat, ("calendari",), False),
+    ("inici", "Inici", "inici", lambda u: True, ("inici", "botiga", "sense_permisos"), False, False),
+    ("calendari", "Calendari", "calendari", mostra_calendari_voluntariat, ("calendari",), False, False),
     ("serveis", "Serveis Socials", "habitatges", lambda u: _te(u, "view_habitatge"),
-     ("serveis", "habitatge", "cita"), False),
-    ("lliuraments", "Lliuraments", "lliuraments", lambda u: _te(u, "view_lliurament"), ("lliurament",), False),
-    ("estoc", "Estoc", "estoc", lambda u: _te(u, "view_producte"), ("estoc", "producte", "moviment"), False),
-    ("entrada_estoc", "Entrada d'estoc", "entrada", lambda u: _te(u, "add_movimentestoc"), ("entrada_estoc",), True),
-    ("informes", "Informes", "informes", lambda u: _te(u, "view_movimentestoc"), ("informes",), False),
+     ("serveis", "habitatge", "cita"), False, True),
+    ("lliuraments", "Lliuraments", "lliuraments", lambda u: _te(u, "view_lliurament"), ("lliurament",), False,
+     False),
+    ("estoc", "Estoc", "estoc", lambda u: _te(u, "view_producte"), ("estoc", "producte", "moviment"), False,
+     False),
+    ("entrada_estoc", "Entrada d'estoc", "entrada", lambda u: _te(u, "add_movimentestoc"), ("entrada_estoc",), True,
+     False),
+    ("informes", "Informes", "informes", lambda u: _te(u, "view_movimentestoc"), ("informes",), False, True),
     ("etiquetes_productes", "Etiquetes de producte", "etiqueta", lambda u: _te(u, "imprimir_etiquetes"),
-     ("etiquetes_productes",), True),
+     ("etiquetes_productes",), True, False),
 ]
 
 
@@ -40,11 +45,12 @@ def _menu_principal(request):
     u = request.user
     nom = getattr(request.resolver_match, "url_name", "") or ""
     items = [{"url": url, "text": text, "icona": icona, "actiu": _actiu(nom, prefixos),
-              "nomes_full": nomes_full}
-             for url, text, icona, prova, prefixos, nomes_full in MENU_PRINCIPAL if prova(u)]
+              "nomes_full": nomes_full, "de_rol": de_rol}
+             for url, text, icona, prova, prefixos, nomes_full, de_rol in MENU_PRINCIPAL if prova(u)]
     if pot_entrar_tauler(u):
         items.append({"url": "tauler", "text": "Tauler d'administració", "icona": "tauler",
-                      "actiu": nom.startswith("tauler") or nom.startswith("categoria"), "nomes_full": False})
+                      "actiu": nom.startswith("tauler") or nom.startswith("categoria"), "nomes_full": False,
+                      "de_rol": True})
     return items
 
 
@@ -56,7 +62,8 @@ def configuracio(request):
     principal = SimpleLazyObject(lambda: _menu_principal(request) if autenticat else [])
     variables = {
         "pot_tauler": bool(autenticat and pot_entrar_tauler(user)),
-        "menu_principal": principal,
+        "menu_general": SimpleLazyObject(lambda: [m for m in principal if not m["de_rol"]]),
+        "menu_rol": SimpleLazyObject(lambda: [m for m in principal if m["de_rol"]]),
         "menu_inferior": SimpleLazyObject(lambda: [m for m in principal if not m["nomes_full"]][:4]),
         "menu_serveis": SimpleLazyObject(lambda: menu_serveis(request) if autenticat else []),
     }

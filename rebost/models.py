@@ -49,6 +49,16 @@ class Configuracio(models.Model):
         help_text="Per a qui no n'hagi triat cap. Cada persona ho pot canviar per a ella mateixa "
                   "des del seu menú (Aparença: clar, fosc o automàtic).")
 
+    # Límits de la cistella: si no es fan complir, només s'avisa
+    limitar_estoc = models.BooleanField(
+        "fer complir l'estoc", default=False,
+        help_text="Si es marca, no es poden posar a la cistella més unitats de les que hi ha en estoc. Si no, "
+                  "només s'avisa: l'estoc queda en negatiu i el producte es marca per recomptar.")
+    limitar_maxim = models.BooleanField(
+        "fer complir el màxim per família", default=False,
+        help_text="Si es marca, cap família es pot endur més unitats d'un producte que el seu màxim per període. "
+                  "Si no, només s'avisa.")
+
     # Regles dels lliuraments
     llindar_tram = models.PositiveSmallIntegerField(
         "habitatge petit: fins a … persones", default=4,
@@ -539,6 +549,11 @@ class Producte(models.Model):
             self.codi_barres = None
         super().save(*args, **kwargs)
 
+    @property
+    def codi_base(self):
+        """El codi sense la versió: LE01.6 → LE01."""
+        return self.codi.split(".")[0]
+
     def marcar_recomptat(self):
         """Després d'un recompte d'inventari l'estoc torna a ser fiable."""
         if self.recomptar:
@@ -667,10 +682,7 @@ class Lliurament(models.Model):
     # --- Validació --------------------------------------------------------
 
     def avis_maxim(self, producte, quantitat, config=None):
-        """Recordatori si amb `quantitat` unitats a la cistella se supera el màxim per habitatge (o None).
-
-        El màxim no impedeix afegir el producte: només s'avisa el voluntari.
-        """
+        """Text de l'avís si amb `quantitat` unitats a la cistella se supera el màxim per habitatge (o None)."""
         hab = self.habitatge
         if hab is None or quantitat <= 0:
             return None
@@ -690,11 +702,25 @@ class Lliurament(models.Model):
             text += f" ({ja_agafades} en lliuraments anteriors)"
         return text + "."
 
+    def limits_superats(self, producte, quantitat, config):
+        """Per què no hi pot haver `quantitat` unitats a la cistella, segons els límits que es fan complir
+        (Tauler › Tenda i límits). Llista buida si es pot."""
+        motius = []
+        if config.limitar_maxim:
+            avis = self.avis_maxim(producte, quantitat, config)
+            if avis:
+                motius.append(avis)
+        if config.limitar_estoc and quantitat > max(0, producte.estoc):
+            nom = f"«{producte.nom} – {producte.unitat}»"
+            motius.append(f"No hi ha prou estoc de {nom}: només en queden {producte.estoc}." if producte.estoc > 0
+                          else f"No queda estoc de {nom}.")
+        return motius
+
     def comprovar(self, producte, quantitat_nova):
         """Comprova si el producte pot quedar amb `quantitat_nova` unitats en aquest lliurament.
 
-        Llença ErrorLliurament si no es pot (estoc, punts, producte no apte si s'ha de bloquejar).
-        Retorna una llista d'avisos que no impedeixen afegir-lo (p. ex. superar el màxim per habitatge).
+        Llença ErrorLliurament si no es pot (punts, i l'estoc, el màxim o un producte no apte si la
+        configuració diu que s'han de fer complir). Retorna una llista d'avisos que no impedeixen afegir-lo.
         """
         if quantitat_nova < 0:
             raise ErrorLliurament("La quantitat no pot ser negativa.")
@@ -709,7 +735,13 @@ class Lliurament(models.Model):
         quantitat_actual = actual.quantitat if actual else 0
         diferencia = quantitat_nova - quantitat_actual
 
-        # (c) Màxim d'unitats per habitatge: només un recordatori, no impedeix afegir-ne
+        # Límits que es fan complir. Treure'n sempre es pot, encara que la cistella ja els superi.
+        if diferencia > 0:
+            motius = self.limits_superats(producte, quantitat_nova, config)
+            if motius:
+                raise ErrorLliurament(" ".join(motius))
+
+        # (c) Màxim d'unitats per habitatge: si no es fa complir, és un recordatori
         avisos = []
         if diferencia > 0:
             avis = self.avis_maxim(producte, quantitat_nova, config)
@@ -722,9 +754,9 @@ class Lliurament(models.Model):
             if no_apte:
                 raise ErrorLliurament(f"«{producte.nom}» no és apte per a aquest habitatge: {', '.join(no_apte)}.")
 
-        # (b) Estoc: no impedeix afegir-ne. Les compres es fan en persona i, si el programa diu que no en
-        # queda però n'hi ha al prestatge, l'estoc del programa està malament: quedarà en negatiu i el
-        # producte es marcarà per recomptar.
+        # (b) Estoc: si no es fa complir, es pot afegir igualment. Les compres es fan en persona i, si el
+        # programa diu que no en queda però n'hi ha al prestatge, l'estoc del programa està malament: quedarà
+        # en negatiu i el producte es marcarà per recomptar.
         if diferencia > 0 and quantitat_actual <= producte.estoc < quantitat_nova:
             avisos.append(
                 f"Segons el programa ja no queden unitats de «{producte.nom} – {producte.unitat}» "
@@ -768,11 +800,16 @@ class Lliurament(models.Model):
             linies = list(lliu.linies.select_related("producte"))
             if not linies:
                 raise ErrorLliurament("La cistella és buida.")
-            # L'estoc no s'hi torna a comprovar: si queda en negatiu, el producte es marca per recomptar.
             if lliu.habitatge is None:
                 raise ErrorLliurament("Aquest lliurament no té cap habitatge.")
             if lliu.punts_total > lliu.habitatge.punts_disponibles():
                 raise ErrorLliurament("La cistella supera els punts disponibles.")
+            # Els límits que es fan complir es tornen a mirar: mentrestant una altra família s'ha pogut endur
+            # l'estoc. Els que no, no: si l'estoc queda en negatiu, el producte es marca per recomptar.
+            config = Configuracio.actual()
+            motius = [m for l in linies for m in lliu.limits_superats(l.producte, l.quantitat, config)]
+            if motius:
+                raise ErrorLliurament(" ".join(motius) + " Traieu-ne de la cistella per poder finalitzar.")
             for l in linies:
                 MovimentEstoc.registrar(l.producte, MovimentEstoc.SORTIDA, -l.quantitat,
                                         usuari=usuari, lliurament=lliu)
