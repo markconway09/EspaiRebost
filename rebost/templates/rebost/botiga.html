@@ -11,7 +11,7 @@
       · {{ visites }} visites{% if darrera %} (darrera {{ darrera|date:"d/m" }}){% endif %}</div>
     <div class="etiquetes-hab">
       {% for e in hab.especificitats %}<span class="estat avis">⚠ {{ e }}</span>{% endfor %}
-      {% if hab.cal_revisio %}<span class="estat avis">Sense cita el mes vinent: cal revisar l'expedient</span>{% endif %}
+      {% if hab.cal_revisio %}<span class="estat avis">Sense cap cita programada: cal revisar l'expedient</span>{% endif %}
     </div>
     {% if hab.comentaris %}<div class="nota-hab">📝 {{ hab.comentaris|linebreaksbr }}</div>{% endif %}
   </div>

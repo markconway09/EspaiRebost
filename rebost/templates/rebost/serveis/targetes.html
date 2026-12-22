@@ -29,7 +29,7 @@
               <span><b>{{ nom }}</b> <span class="sec">({{ llista|length }})</span></span></label>
             <ul class="llista-tria">
               {% for h in llista %}
-              <li data-cerca="{{ h.codi }} {{ h.nom_principal }} {{ h.nom_suplent }}"><label><input type="checkbox" value="{{ h.pk }}" checked>
+              <li data-cerca="{{ h.codi }} {{ h.nom_principal }} {{ h.nom_suplent }}"><label><input type="checkbox" value="{{ h.pk }}" data-cites="{{ h.cites_properes|length }}" checked>
                 <span><b>{{ h.codi }}</b> · {{ h.nom_principal }} <span class="sec">· {% with n=h.cites_properes|length %}{{ n }} cit{{ n|pluralize:"a,es" }}{% endwith %}</span></span></label></li>
               {% endfor %}
             </ul>
@@ -91,6 +91,9 @@
           <p class="sec petit" id="ajuda-inici" style="margin:.4rem 0 0">«Començar a la posició» deixa en blanc les primeres targetes del full, per aprofitar un full ja començat.</p>
 
           <h2>Les cites</h2>
+          <div class="interruptors">
+            <label class="interruptor"><input type="checkbox" data-opcio="nomesamb"><span class="pista" aria-hidden="true"></span><span>Només famílies amb cites</span></label>
+          </div>
           <div class="fila">
             <div style="flex:1 1 150px">
               <label for="op-ncites">Quantes cites</label>
@@ -172,9 +175,7 @@
         {% endfor %}
       </ol>
       <span class="tg-mes"></span>
-      {% else %}
-      <span class="tg-buit">Cap cita programada</span>
-      {% endif %}
+      {% endif %}{# Sense cites: l'espai queda en blanc per escriure-les a mà #}
       {% endwith %}
     </div>
   </article>
@@ -189,7 +190,7 @@
   "use strict";
   const CLAU = "rebost-targetes-opcions";
   const MOSTRAR = [{% for clau, _ in mostrar %}"{{ clau }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
-  const PER_DEFECTE = {cols: 2, files: 5, text: "normal", copies: 1, inici: 1, ncites: 6, data: "curta",
+  const PER_DEFECTE = {nomesamb: true, cols: 2, files: 5, text: "normal", copies: 1, inici: 1, ncites: 6, data: "curta",
                        posicio: "dreta", titol: "Properes cites", peu: "",
                        entitat: true, codi: true, suplent: true, persones: false, especificitats: false, punts: false,
                        diasetmana: true, hora: true, titolcites: true, franja: true, tall: true};
@@ -208,6 +209,27 @@
   const plural = (n, u, p) => n + " " + (n === 1 ? u : p);
 
   function desa() { try { localStorage.setItem(CLAU, JSON.stringify(op)); } catch (e) { /* sense desar */ } }
+
+  // Amb «Només famílies amb cites», les que no en tenen no surten ni a la llista ni a les targetes
+  const disponible = c => !op.nomesamb || +c.dataset.cites > 0;
+
+  // Files de la llista que es veuen, segons el filtre de cites i la cerca
+  function filtraLlista() {
+    const q = norm(document.getElementById("cerca-tria").value.trim());
+    let algun = false;
+    grups.forEach(g => {
+      let visibles = 0;
+      g.querySelectorAll(".llista-tria li").forEach(li => {
+        li.hidden = !disponible(li.querySelector("input")) || (!!q && !norm(li.dataset.cerca).includes(q));
+        if (!li.hidden) visibles++;
+      });
+      g.hidden = visibles === 0;
+      algun = algun || visibles > 0;
+    });
+    document.getElementById("tria-buida").hidden = algun;
+    document.querySelector('[data-tria="tots"]').textContent = q ? "Marcar les trobades" : "Marcar-les totes";
+    document.querySelector('[data-tria="cap"]').textContent = q ? "Desmarcar les trobades" : "Desmarcar-les totes";
+  }
 
   function sincronitzaGrups() {
     grups.forEach(g => {
@@ -249,6 +271,7 @@
       b.setAttribute("aria-pressed", +b.dataset.cols === op.cols && +b.dataset.files === op.files));
     document.querySelectorAll("#mida-text button").forEach(b => b.setAttribute("aria-pressed", b.dataset.text === op.text));
     sincronitzaGrups();
+    filtraLlista();
 
     full.style.setProperty("--cols", op.cols);
     full.style.setProperty("--files", op.files);
@@ -258,7 +281,8 @@
     MOSTRAR.forEach(k => full.classList.toggle("sense-" + k, !op[k]));
     preparaTargetes();
 
-    const triats = new Set(caselles.filter(c => c.checked).map(c => c.value));
+    const possibles = caselles.filter(disponible);
+    const triats = new Set(possibles.filter(c => c.checked).map(c => c.value));
     const nous = [];
     for (let i = 1; i < op.inici; i++) {
       const buit = document.createElement("div"); buit.className = "etiq-buida"; buit.setAttribute("aria-hidden", "true");
@@ -273,8 +297,8 @@
 
     const t = triats.size;
     document.getElementById("resum-tria").textContent =
-      t === caselles.length ? `Totes (${t})` : t === 0 ? "Cap família" : `${t} de ${caselles.length} famílies`;
-    document.getElementById("resum-tria-full").textContent = `Famílies · ${t} de ${caselles.length}`;
+      t === possibles.length && t ? `Totes (${t})` : t === 0 ? "Cap família" : `${t} de ${possibles.length} famílies`;
+    document.getElementById("resum-tria-full").textContent = `Famílies · ${t} de ${possibles.length}`;
     const nomMida = PRESETS[op.cols + "x" + op.files] || `${op.cols} × ${op.files}`;
     document.getElementById("resum-opcions").textContent = `${nomMida} · ${perFull} per full`;
     document.getElementById("mida-resultant").textContent =
@@ -309,22 +333,7 @@
     document.querySelectorAll(".llista-tria li:not([hidden]) input").forEach(c => { c.checked = b.dataset.tria === "tots"; });
     aplica();
   }));
-  document.getElementById("cerca-tria").addEventListener("input", e => {
-    const q = norm(e.target.value.trim());
-    let algun = false;
-    grups.forEach(g => {
-      let visibles = 0;
-      g.querySelectorAll(".llista-tria li").forEach(li => {
-        li.hidden = !!q && !norm(li.dataset.cerca).includes(q);
-        if (!li.hidden) visibles++;
-      });
-      g.hidden = visibles === 0;
-      algun = algun || visibles > 0;
-    });
-    document.getElementById("tria-buida").hidden = algun;
-    document.querySelector('[data-tria="tots"]').textContent = q ? "Marcar les trobades" : "Marcar-les totes";
-    document.querySelector('[data-tria="cap"]').textContent = q ? "Desmarcar les trobades" : "Desmarcar-les totes";
-  });
+  document.getElementById("cerca-tria").addEventListener("input", filtraLlista);
 
   const desplegables = [...document.querySelectorAll(".desplegable")];
   desplegables.forEach(d => {

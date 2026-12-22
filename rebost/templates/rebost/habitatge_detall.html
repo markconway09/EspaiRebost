@@ -9,7 +9,7 @@
   {% if perms.rebost.delete_habitatge %}<a class="boto perill" href="{% url 'habitatge_esborrar' h.pk %}">Esborrar dades</a>{% endif %}
 </div>
 
-{% if h.cal_revisio %}<ul class="missatges"><li class="warning"><span class="icona-msg" aria-hidden="true">!</span><span>Cal revisar l'expedient: no té cap cita el mes vinent{% if h.fi_cites %} (la darrera és el {{ h.fi_cites|date:"d/m/Y" }}){% endif %}.</span></li></ul>{% endif %}
+{% if h.cal_revisio %}<ul class="missatges"><li class="warning"><span class="icona-msg" aria-hidden="true">!</span><span>Cal revisar l'expedient: no té cap cita programada.</span></li></ul>{% endif %}
 
 <div class="col-gran">
   <div class="pila">

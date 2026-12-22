@@ -51,10 +51,10 @@
       <ul class="llista-cites">
         {% for h in revisions %}
         <li><a class="qui" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a>
-          <span class="estat avis">{% if h.fi_cites %}Fins al {{ h.fi_cites|date:"j/n" }}{% else %}Sense cites{% endif %}</span></li>
+          <span class="estat avis">Sense cites</span></li>
         {% endfor %}
       </ul>
-      {% else %}<p style="margin:0"><span class="estat ok">✓ Totes tenen cita el mes vinent</span></p>{% endif %}
+      {% else %}<p style="margin:0"><span class="estat ok">✓ Totes tenen cites</span></p>{% endif %}
     </div>
 
     {% if perms.rebost.view_cita %}

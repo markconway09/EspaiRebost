@@ -77,9 +77,9 @@ class HabitatgeAdmin(admin.ModelAdmin):
 
     @admin.display(description="cites fins al")
     def revisio(self, obj):
-        fi = obj.fi_cites
         if obj.cal_revisio:
-            return format_html('<b style="color:#b00">{} (cal revisar)</b>', fi.strftime("%d/%m/%Y") if fi else "sense cites")
+            return format_html('<b style="color:#b00">{}</b>', "sense cites (cal revisar)")
+        fi = obj.fi_cites
         return fi.strftime("%d/%m/%Y") if fi else "—"
 
     @admin.display(description="situació del període actual")

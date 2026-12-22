@@ -408,7 +408,6 @@ dialog .total { display: flex; justify-content: space-between; font-weight: 700;
 .full-targetes[data-data=curta] .tg-llarga, .full-targetes[data-data=llarga] .tg-curta { display: none; }
 .tg-mes { font-size: .8em; color: #4d524b; margin-top: calc(.6 * var(--k)); }
 .tg-mes:empty { display: none; }
-.tg-buit { color: #4d524b; font-style: italic; }
 /* Parts que es poden amagar */
 .sense-entitat .tg-entitat, .sense-codi .tg-codi, .sense-suplent .tg-suplent, .sense-persones .tg-persones,
 .sense-especificitats .tg-esp, .sense-punts .tg-punts, .sense-diasetmana .tg-dia, .sense-hora .tg-hora,

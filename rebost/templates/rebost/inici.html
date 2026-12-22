@@ -98,14 +98,14 @@
     <div class="capcalera" style="margin-bottom:.4rem"><h2 style="margin:0;margin-right:auto">Cal revisar ({{ n_revisions }})</h2>
       <a class="boto secundari petit" href="{% url 'serveis_cites_families' %}">Totes</a></div>
     {% if revisions %}
-    <p class="sec" style="margin-top:0">Sense cap cita {{ mes_vinent }}.</p>
+    <p class="sec" style="margin-top:0">Sense cap cita programada.</p>
     <ul class="llista-avisos">
       {% for h in revisions %}
-      <li><span class="estat avis">{% if h.fi_cites %}Fins al {{ h.fi_cites|date:"d/m" }}{% else %}Sense cites{% endif %}</span>
+      <li><span class="estat avis">Sense cites</span>
         <a class="text-avis" href="{% url 'habitatge_detall' h.pk %}"><b>{{ h.codi }}</b> · {{ h.nom_principal }}</a></li>
       {% endfor %}
     </ul>
-    {% else %}<p style="margin:0"><span class="estat ok">✓ Totes les famílies tenen cita {{ mes_vinent }}</span></p>{% endif %}
+    {% else %}<p style="margin:0"><span class="estat ok">✓ Totes les famílies tenen cites</span></p>{% endif %}
   </section>
   {% endif %}
 

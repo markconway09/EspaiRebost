@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.db import connection
 
 from . import cites, permisos
-from .models import (Activitat, Categoria, Cita, Configuracio, ErrorLliurament, Habitatge, Lliurament, mes_vinent,
+from .models import (Activitat, Categoria, Cita, Configuracio, ErrorLliurament, Habitatge, Lliurament,
                      MovimentEstoc, Producte, TramPunts, suma_mesos)
 
 
@@ -585,25 +585,26 @@ class TresVistesTest(Base):
         self.assertNotContains(r, reverse("cita_editar", args=[Cita.objects.first().pk]))
 
     def test_revisio_segons_les_cites(self):
-        """Cal revisar una família quan no té cap cita el mes vinent (sense cap data escrita a mà)."""
+        """Cal revisar una família quan no té cap cita d'avui endavant (sense cap data escrita a mà)."""
         avui = timezone.localdate()
-        inici, final = mes_vinent(avui)
+        lluny = avui + datetime.timedelta(days=100)
         h2 = Habitatge.objects.create(codi="002", nom_principal="Família Dos", adults=1,
                                       data_inici_periode=datetime.date(2026, 1, 1))
         Habitatge.objects.create(codi="003", nom_principal="Inactiva", adults=1, actiu=False,
                                  data_inici_periode=datetime.date(2026, 1, 1))
         a_les_10 = lambda d: timezone.make_aware(datetime.datetime.combine(d, datetime.time(10)))
-        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(inici + datetime.timedelta(days=3)))
-        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(final))
-        # Una cita anul·lada el mes vinent no compta
-        Cita.objects.create(habitatge=h2, data_hora=a_les_10(inici), estat=Cita.ANULLADA)
+        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(avui - datetime.timedelta(days=30)))
+        Cita.objects.create(habitatge=self.hab, data_hora=a_les_10(lluny))
+        # Ni una cita anul·lada ni una de passada compten
+        Cita.objects.create(habitatge=h2, data_hora=a_les_10(lluny), estat=Cita.ANULLADA)
+        Cita.objects.create(habitatge=h2, data_hora=a_les_10(avui - datetime.timedelta(days=1)))
 
         self.assertFalse(self.hab.cal_revisio)
-        self.assertEqual(self.hab.fi_cites, final)
+        self.assertEqual(self.hab.fi_cites, lluny)  # encara que no en tingui cap el mes vinent
         self.assertTrue(Habitatge.objects.get(pk=h2.pk).cal_revisio)
         self.assertEqual(list(Habitatge.per_revisar().values_list("codi", flat=True)), ["002"])
         families = {h.codi: h for h in Habitatge.amb_cites(Habitatge.objects.all())}
-        self.assertEqual(len(families["001"].cites_properes()), 2)
+        self.assertEqual(len(families["001"].cites_properes()), 1)
         self.assertFalse(families["003"].cal_revisio)  # les inactives no
 
         self.client.force_login(self.ss)
@@ -626,6 +627,7 @@ class TresVistesTest(Base):
         self.assertContains(r, '<article class="targ"', count=1)
         self.assertContains(r, f'{dia.day}/{dia.month}')
         self.assertContains(r, "11:15")
+        self.assertContains(r, 'data-opcio="nomesamb"')
         self.client.force_login(self.vol)
         self.assertEqual(self.client.get(reverse("serveis_targetes")).status_code, 302)
 

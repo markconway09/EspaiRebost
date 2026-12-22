@@ -29,13 +29,6 @@ def suma_mesos(data, mesos):
     return datetime.date(any_, mes, dia)
 
 
-def mes_vinent(avui=None):
-    """(primer dia, darrer dia) del mes que ve."""
-    avui = avui or timezone.localdate()
-    inici = suma_mesos(avui.replace(day=1), 1)
-    return inici, inici.replace(day=calendar.monthrange(inici.year, inici.month)[1])
-
-
 # ---------------------------------------------------------------------------
 # Configuració general del programa (una sola fila)
 # ---------------------------------------------------------------------------
@@ -395,8 +388,8 @@ class Habitatge(models.Model):
         return total or 0
 
     # --- Cites i revisió -------------------------------------------------
-    # L'expedient s'ha de revisar quan la família no té cap cita el mes vinent: les cites que té
-    # programades marquen fins quan dura el seu període.
+    # L'expedient s'ha de revisar quan la família no té cap cita d'avui endavant: les cites que té
+    # programades marquen fins quan dura el seu període (encara que algun mes no en tingui).
 
     def cites_properes(self):
         """Cites d'avui endavant que no estan anul·lades (es poden carregar de cop amb `amb_cites`)."""
@@ -419,9 +412,8 @@ class Habitatge(models.Model):
 
     @classmethod
     def per_revisar(cls):
-        """Famílies actives que no tenen cap cita el mes vinent (queryset)."""
-        inici, final = mes_vinent()
-        amb_cita = (Cita.objects.filter(data_hora__date__gte=inici, data_hora__date__lte=final)
+        """Famílies actives que no tenen cap cita d'avui endavant (queryset)."""
+        amb_cita = (Cita.objects.filter(data_hora__date__gte=timezone.localdate())
                     .exclude(estat=Cita.ANULLADA).values("habitatge_id"))
         return cls.objects.filter(actiu=True).exclude(pk__in=amb_cita)
 
@@ -433,11 +425,8 @@ class Habitatge(models.Model):
 
     @property
     def cal_revisio(self):
-        """Família activa sense cap cita el mes vinent."""
-        if not self.actiu:
-            return False
-        inici, final = mes_vinent()
-        return not any(inici <= timezone.localdate(ct.data_hora) <= final for ct in self.cites_properes())
+        """Família activa sense cap cita d'avui endavant."""
+        return self.actiu and not self.cites_properes()
 
     def especificitats(self):
         llista = []

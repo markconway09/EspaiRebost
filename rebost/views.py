@@ -204,13 +204,12 @@ def inici(request):
         revisions = Habitatge.amb_cites(Habitatge.per_revisar())
         ctx["revisions"] = revisions[:6]
         ctx["n_revisions"] = len(revisions)
-        ctx["mes_vinent"] = c.nom_mes(*c.mes_seguent(avui.year, avui.month))
         xifres.append(("Famílies actives", len(actives), f"{sum(h.persones_total for h in actives)} persones",
                        reverse("habitatges")))
         if revisions:
             n = len(revisions)
             avisos.append(("avis", f"{n} famíli{'a activa no té' if n == 1 else 'es actives no tenen'} cap cita "
-                                   f"{ctx['mes_vinent']}: cal revisar-ne l'expedient.",
+                                   "programada: cal revisar-ne l'expedient.",
                            reverse("serveis_cites_families"), "Revisar"))
 
     if pot["estoc"]:

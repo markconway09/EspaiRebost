@@ -177,7 +177,7 @@ def tauler(request):
     darrera = copies[0] if copies else None
     return render_tauler(request, "rebost/tauler/resum.html", "tauler", {
         "xifres": [
-            ("Famílies actives", habitatges.count(), f"{revisions} sense cita el mes vinent" if revisions else "", "habitatges"),
+            ("Famílies actives", habitatges.count(), f"{revisions} sense cap cita" if revisions else "", "habitatges"),
             ("Lliuraments aquest mes", lliuraments_mes.count(),
              f"{lliuraments_mes.values('habitatge').distinct().count()} habitatges", "lliuraments"),
             ("Productes sota el mínim", baixos + esgotats, f"{esgotats} esgotats" if esgotats else "", "estoc"),

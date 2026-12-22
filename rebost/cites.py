@@ -3,7 +3,7 @@
 Cada família ve una vegada al mes. Les hores que es proposen surten de la Configuració (dies
 d'atenció, obertura, tancament i cada quants minuts). A cada hora s'hi poden posar tantes famílies
 com calgui: no hi ha cap límit per franja. Les cites programades d'una família marquen fins quan
-dura el seu període: si no en té cap el mes vinent, cal revisar-ne l'expedient.
+dura el seu període: quan ja no en té cap, cal revisar-ne l'expedient.
 """
 
 import calendar

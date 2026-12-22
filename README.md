@@ -58,7 +58,7 @@ Cada persona pot triar el mode **clar**, **fosc** o **automàtic**.
 - Cada **producte** té un codi (LE01.6…): en escriure'l, s'afegeix una unitat a la cistella.
   També es pot llegir el codi de barres de l'envàs amb una pistola lectora.
 - Cada **família** té un número d'expedient (001, 002…). Se'ls pot donar una targeta impresa amb les properes cites.
-- La **revisió de l'expedient** no es posa a mà: cal revisar una família quan no té cap cita el mes vinent.
+- La **revisió de l'expedient** no es posa a mà: cal revisar una família quan ja no té cap cita programada.
 
 ## Material recomanat
 

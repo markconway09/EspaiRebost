@@ -68,7 +68,7 @@ def habitatges(request):
         "num_actius": Habitatge.objects.filter(actiu=True).count(),
         "num_persones": sum(h.persones_total for h in Habitatge.objects.filter(actiu=True)),
         "num_revisar": Habitatge.per_revisar().count(),
-        "filtres": [("", "Tots"), ("revisio", "Cal revisar (sense cita el mes vinent)"),
+        "filtres": [("", "Tots"), ("revisio", "Cal revisar (sense cap cita)"),
                     ("halal", "Halal"), ("celiac", "Celíac"), ("lactosa", "Sense lactosa"),
                     ("alergies", "Al·lèrgies")],
     })

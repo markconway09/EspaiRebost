@@ -10,7 +10,7 @@
       {% for ct in cites|slice:":4" %}<span class="xip xip-cita" title="{{ ct.get_estat_display }}">{{ ct.data_hora|date:"D j/n" }} · {{ ct.data_hora|time:"H:i" }}</span> {% empty %}<span class="sec">Cap cita programada</span>{% endfor %}
       {% if cites|length > 4 %}<span class="sec">i {{ cites|length|add:"-4" }} més</span>{% endif %}
     </td>
-    <td data-label="Cites fins al">{% if revisio %}<span class="estat avis">{% if h.fi_cites %}{{ h.fi_cites|date:"d/m/Y" }}{% else %}Sense cites{% endif %}</span>
+    <td data-label="Cites fins al">{% if revisio %}<span class="estat avis">Sense cites</span>
       {% else %}{{ h.fi_cites|date:"d/m/Y" }}{% endif %}</td>
     <td>{% if perms.rebost.add_cita %}<a class="boto {% if revisio %}petit{% else %}secundari petit{% endif %}" href="{% url 'habitatge_detall' h.pk %}#cites">{% if revisio %}Posar cites{% else %}Cites{% endif %}</a>{% endif %}</td>
   </tr>

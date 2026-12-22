@@ -6,7 +6,7 @@
   <a class="boto secundari" href="{% url 'serveis_targetes' %}">Imprimir targetes</a>
 </div>
 <p class="sec" style="margin-top:0">Les cites programades marquen fins quan dura el període de cada família.
-  Les que no tenen cap cita {{ mes_vinent }} surten a dalt: cal revisar-ne l'expedient i posar-los les cites noves.</p>
+  Les que ja no en tenen cap surten a dalt: cal revisar-ne l'expedient i posar-los les cites noves.</p>
 
 <div class="filtres">
   <input type="search" id="cerca-families" placeholder="Cercar per codi o nom…" aria-label="Cercar famílies" autocomplete="off">
@@ -17,16 +17,16 @@
   {% if revisar %}
   {% include "rebost/serveis/_taula_cites.html" with llista=revisar revisio=True %}
   {% else %}
-  <p class="caixa" style="margin:0"><span class="estat ok">✓ Totes les famílies actives tenen cita {{ mes_vinent }}</span></p>
+  <p class="caixa" style="margin:0"><span class="estat ok">✓ Totes les famílies actives tenen cites</span></p>
   {% endif %}
 </section>
 
 <section class="bloc-families" data-grup>
-  <h2>Amb cites {{ mes_vinent }} <span class="sec">(<span data-compte>{{ al_dia|length }}</span>)</span></h2>
+  <h2>Amb cites <span class="sec">(<span data-compte>{{ al_dia|length }}</span>)</span></h2>
   {% if al_dia %}
   {% include "rebost/serveis/_taula_cites.html" with llista=al_dia revisio=False %}
   {% else %}
-  <p class="buit caixa">Cap família té cites {{ mes_vinent }}.</p>
+  <p class="buit caixa">Cap família té cites.</p>
   {% endif %}
 </section>
 <p class="sec" id="cerca-buida" hidden>Cap família coincideix amb la cerca.</p>

@@ -107,7 +107,7 @@ def serveis(request):
         estat=Cita.ANULLADA)
     amb_cita = set(cites_mes.values_list("habitatge_id", flat=True))
     sense_cita = [h for h in actives if h.pk not in amb_cita]
-    revisions = sorted(Habitatge.amb_cites(Habitatge.per_revisar()), key=_ordre_revisio)
+    revisions = list(Habitatge.per_revisar().order_by("codi"))
 
     ant_any, ant_mes = c.mes_seguent(avui.year, avui.month, -1)
     a_inici, a_final = c.rang_mes(ant_any, ant_mes)
@@ -123,7 +123,7 @@ def serveis(request):
             (f"Cites {c.nom_mes(avui.year, avui.month)}", cites_mes.count(),
              f"{cites_mes.filter(estat=Cita.ATESA).count()} ja ateses", "serveis_calendari"),
             ("Sense cita aquest mes", len(sense_cita), "", "serveis_calendari" if sense_cita else None),
-            ("Cal revisar", len(revisions), f"sense cita {c.nom_mes(*c.mes_seguent(avui.year, avui.month))}",
+            ("Cal revisar", len(revisions), "sense cap cita programada",
              "serveis_cites_families"),
         ],
         "propers": propers, "revisions": revisions[:8], "sense_cita": sense_cita[:12], "n_sense_cita": len(sense_cita),
@@ -134,26 +134,18 @@ def serveis(request):
     })
 
 
-def _ordre_revisio(h):
-    """Primer les que no tenen cap cita; després per la darrera cita (les que s'acaben abans, primer)."""
-    return (h.fi_cites is not None, h.fi_cites or datetime.date.min, h.codi)
-
-
 def _families_amb_cites():
-    """Famílies actives amb les cites carregades: (cal revisar, amb cites el mes vinent)."""
+    """Famílies actives amb les cites carregades, per codi: (sense cap cita: cal revisar, amb cites)."""
     families = Habitatge.amb_cites(Habitatge.objects.filter(actiu=True).order_by("codi"))
-    revisar = sorted([h for h in families if h.cal_revisio], key=_ordre_revisio)
-    al_dia = sorted([h for h in families if not h.cal_revisio], key=_ordre_revisio)
-    return revisar, al_dia
+    return [h for h in families if h.cal_revisio], [h for h in families if not h.cal_revisio]
 
 
 @cal("view_habitatge", "view_cita")
 def serveis_cites_families(request):
     revisar, al_dia = _families_amb_cites()
-    avui = timezone.localdate()
     return render(request, "rebost/serveis/cites_families.html", {
-        "revisar": revisar, "al_dia": al_dia, "avui": avui,
-        "mes_vinent": c.nom_mes(*c.mes_seguent(avui.year, avui.month)),
+        # Primer les que se'ls acaben abans les cites
+        "revisar": revisar, "al_dia": sorted(al_dia, key=lambda h: (h.fi_cites, h.codi)),
     })
 
 
@@ -176,9 +168,8 @@ TARGETA_MOSTRAR = [
 @cal("view_habitatge", "view_cita")
 def serveis_targetes(request):
     revisar, al_dia = _families_amb_cites()
-    per_codi = lambda llista: sorted(llista, key=lambda h: h.codi)
     return render(request, "rebost/serveis/targetes.html", {
-        "grups": [("Amb cites el mes vinent", per_codi(al_dia)), ("Cal revisar", per_codi(revisar))],
+        "grups": [("Amb cites", al_dia), ("Sense cites (cal revisar)", revisar)],
         "n_families": len(revisar) + len(al_dia),
         "config": Configuracio.actual(), "mostrar": TARGETA_MOSTRAR,
     })
