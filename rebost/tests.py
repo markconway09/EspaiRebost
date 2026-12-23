@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from django.contrib.auth.models import Group, Permission, User
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -286,6 +286,18 @@ class VistesTest(Base):
         r = self.client.get(reverse("etiquetes_productes"), {"categoria": self.cat.codi})
         self.assertContains(r, f'value="{self.llet.pk}" checked')
         self.assertNotContains(r, "data-tot-grup checked")
+
+    def test_etiquetes_color_i_mida_dels_textos(self):
+        self.cat.color = "#aa5500"
+        self.cat.save()
+        r = self.client.get(reverse("etiquetes_productes"))
+        # La franja té el color de la categoria del producte
+        self.assertContains(r, f'data-id="{self.llet.pk}" style="border-top-color:#aa5500"')
+        # Categoria, nom i unitat tenen cadascun la seva mida
+        for clau in ("midaCat", "midaNom", "midaUnitat"):
+            self.assertContains(r, f'data-mida-text="{clau}"', count=1)
+        for mida in ("petita", "normal", "gran", "molt-gran"):
+            self.assertContains(r, f'data-mida="{mida}"', count=3)
 
     def test_cerca_en_directe_no_obre_la_cistella(self):
         r = self.client.get(reverse("inici"), {"q": "001"}, HTTP_X_REQUESTED_WITH="cerca-viva")
@@ -931,6 +943,56 @@ class TresVistesTest(Base):
         self.assertEqual(d, [datetime.date(2026, 1, 31), datetime.date(2026, 2, 28), datetime.date(2026, 3, 31)])
         d = cites.dates_mensuals(datetime.date(2026, 1, 13), 3, "setmana")  # 2n dimarts
         self.assertEqual(d, [datetime.date(2026, 1, 13), datetime.date(2026, 2, 10), datetime.date(2026, 3, 10)])
+
+
+class PaginaCaducadaTest(Base):
+    """Formularis enviats des d'una pàgina oberta abans de l'última entrada (el testimoni CSRF ha canviat)."""
+
+    def setUp(self):
+        super().setUp()
+        for nom in ("primera", "segona"):
+            User.objects.create_superuser(nom, password="prova12345")
+        self.client = Client(enforce_csrf_checks=True)
+
+    def testimoni(self, vista="login"):
+        return self.client.get(reverse(vista)).context["csrf_token"]
+
+    def entra(self, nom, testimoni):
+        return self.client.post(reverse("login"), {"username": nom, "password": "prova12345",
+                                                   "csrfmiddlewaretoken": str(testimoni)})
+
+    def test_entrar_dues_vegades_amb_el_mateix_formulari(self):
+        t = self.testimoni()
+        self.assertRedirects(self.entra("primera", t), reverse("inici"))
+        self.assertRedirects(self.entra("primera", t), reverse("inici"))
+
+    def test_entrar_amb_un_altre_usuari_des_d_una_pagina_vella(self):
+        t = self.testimoni()
+        self.entra("primera", t)
+        r = self.entra("segona", t)  # no s'ha de fer veure que ha entrat «segona»
+        self.assertContains(r, "Aquesta pàgina ha caducat", status_code=403)
+        self.assertContains(r, "la sessió de <b>primera</b>", status_code=403)
+
+    def test_formulari_d_abans_de_tornar_a_entrar(self):
+        self.entra("primera", self.testimoni())
+        vell = str(self.testimoni("inici"))
+        self.entra("segona", self.testimoni())
+        pagina = "http://testserver" + reverse("estoc")
+        r = self.client.post(reverse("logout"), {"csrfmiddlewaretoken": vell}, headers={"referer": pagina})
+        self.assertContains(r, f'href="{pagina}"', status_code=403)
+        r = self.client.post(reverse("logout"), {"csrfmiddlewaretoken": vell},
+                             headers={"referer": "http://un-altre-lloc.example/"})
+        self.assertNotContains(r, "un-altre-lloc", status_code=403)
+
+    def test_sense_galetes(self):
+        r = Client(enforce_csrf_checks=True).post(reverse("login"), {"username": "primera"})
+        self.assertContains(r, "galetes", status_code=403)
+
+    def test_la_cistella_rep_un_text_que_pot_mostrar(self):
+        self.entra("primera", self.testimoni())
+        r = self.client.post(reverse("canviar_tema"), "{}", content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("ha caducat", r.json()["error"])
 
 
 class ExcelTest(Base):

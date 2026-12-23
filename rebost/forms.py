@@ -230,6 +230,9 @@ class CategoriaForm(FormulariBase):
             "color": forms.TextInput(attrs={"type": "color"}),
             "ordre": forms.NumberInput(attrs={"min": 0, "inputmode": "numeric"}),
         }
+        help_texts = {
+            "color": "Color dels botons de la tauleta i de la franja de les etiquetes de producte.",
+        }
 
     SECCIONS = [("Categoria", ["codi", "nom", "descripcio", "color", "ordre"])]
 

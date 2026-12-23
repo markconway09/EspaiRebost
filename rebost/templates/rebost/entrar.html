@@ -26,6 +26,7 @@
     form.addEventListener("keydown", e => {
       if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT") return;
       e.preventDefault();
+      if (e.repeat) return;  // Retorn mantingut premut: només s'envia una vegada
       if (e.target === usuari && !contrasenya.value) { contrasenya.focus(); return; }
       if (!usuari.value) { usuari.focus(); return; }
       form.requestSubmit ? form.requestSubmit() : form.submit();

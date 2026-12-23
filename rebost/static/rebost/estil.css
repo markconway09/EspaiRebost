@@ -388,16 +388,20 @@ dialog .total { display: flex; justify-content: space-between; font-weight: 700;
   background: #fff; color: #1b1b1b; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
+/* Cada text té la seva mida (--mida-*, triada a la pantalla). --ajust i --encaix els posa la pàgina
+   quan un text, o tots junts, no hi caben. */
 .ep-info {
   flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
   padding: calc(1.4 * var(--k)) calc(1.6 * var(--k)) calc(1.4 * var(--k)) calc(2.4 * var(--k));
 }
-.ep-cat { font-size: calc(2 * var(--k)); text-transform: uppercase; letter-spacing: .08em; color: #6b6f68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-info > * { flex-shrink: 0; }
+.ep-cat { font-size: calc(2.5 * var(--k) * var(--mida-cat, 1) * var(--ajust, 1) * var(--encaix, 1)); text-transform: uppercase; letter-spacing: .08em; color: #6b6f68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep-nom {
-  font-size: calc(3.7 * var(--k)); line-height: 1.12; font-weight: 800; margin-top: calc(.3 * var(--k)); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; flex-shrink: 0;
+  font-size: calc(4.625 * var(--k) * var(--mida-nom, 1) * var(--ajust, 1) * var(--encaix, 1)); line-height: 1.12; font-weight: 800; margin-top: calc(.3 * var(--k)); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  padding-bottom: .1em; margin-bottom: -.1em;   /* que no es talli la cua de la g, la p o la q */
 }
-.ep-unitat { font-size: calc(2.7 * var(--k)); line-height: 1.2; color: #3d413b; margin-top: calc(.4 * var(--k)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-unitat { font-size: calc(3.375 * var(--k) * var(--mida-unitat, 1) * var(--ajust, 1) * var(--encaix, 1)); line-height: 1.2; color: #3d413b; margin-top: calc(.4 * var(--k)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ep-codi {
   margin-top: auto; font: 800 calc(7 * var(--k) * var(--mida-codi, 1) * var(--ajust, 1))/1 ui-monospace, Consolas, monospace;
   letter-spacing: .02em; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -485,6 +489,7 @@ dialog .total { display: flex; justify-content: space-between; font-weight: 700;
 .opcions-etiq .sec { color: var(--suau); }
 .titol-camp { display: block; font-weight: 600; margin: .6rem 0 .25rem; }
 .opcions-etiq .segmentat button { min-height: 46px; }
+.mides-text { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); column-gap: 1rem; }
 .opcions-etiq .interruptors { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: .6rem; }
 .opcions-etiq .interruptor { align-items: center; }
 .desplegable-cos h2 { font-size: 1.05rem; margin: 1.1rem 0 0; padding-top: .9rem; border-top: 1px solid var(--reixa, #ebe8e1); }

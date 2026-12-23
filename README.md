@@ -36,7 +36,8 @@ Cada persona només veu el que li permet el seu rol.
 - **Lliuraments**: tots els lliuraments, amb els productes i els punts de cadascun.
 - **Estoc**: el nivell de cada producte, entrades i recomptes ràpids, i l'historial de cada producte.
 - **Informes**: què surt més, què s'esgota, què no surt i què cal comprar. Es poden descarregar per a l'Ajuntament.
-- **Etiquetes**: etiquetes de prestatgeria (24 per full A4) amb el nom, els punts i el codi de cada producte.
+- **Etiquetes**: etiquetes de prestatgeria (24 per full A4) amb el nom, els punts i el codi de cada producte, i una franja
+  amb el color de la seva categoria. Es pot triar la mida de cada text.
 - **Tauler d'administració**: configuració, usuaris i permisos, còpies de seguretat, registre d'activitat i actualitzacions.
 - **Importar i exportar**: totes les dades en un sol fitxer xifrat amb contrasenya (.rebost) amb les famílies, catàleg i estoc, trams, configuració,
   usuaris, cites, lliuraments, moviments i activitat; també es pot treure en Excel sense xifrar. Serveix per fer-ne una còpia, passar-les a un altre ordinador o

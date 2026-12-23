@@ -80,14 +80,6 @@
           <p class="sec" id="mida-resultant" style="margin:.5rem 0 0"></p>
 
           <div class="fila">
-            <div style="flex:2 1 320px">
-              <span class="titol-camp" id="titol-codi">Mida del codi</span>
-              <div class="segmentat" role="group" aria-labelledby="titol-codi" id="mida-codi">
-                <button type="button" data-codi="normal">Normal</button>
-                <button type="button" data-codi="gran">Gran</button>
-                <button type="button" data-codi="molt-gran">Molt gran</button>
-              </div>
-            </div>
             <div style="flex:1 1 110px">
               <label for="op-copies">Còpies de cada una</label>
               <input type="number" id="op-copies" data-opcio="copies" min="1" max="50" inputmode="numeric">
@@ -98,6 +90,27 @@
             </div>
           </div>
           <p class="sec petit" id="ajuda-inici" style="margin:.4rem 0 0">«Començar a la posició» deixa en blanc les primeres etiquetes del full, per aprofitar un full adhesiu ja començat.</p>
+
+          <h2 id="titol-mides-text">Mida dels textos</h2>
+          <div class="mides-text">
+            {% for clau, text in textos %}
+            <div>
+              <span class="titol-camp" id="titol-{{ clau }}">{{ text }}</span>
+              <div class="segmentat" role="group" aria-labelledby="titol-mides-text titol-{{ clau }}" data-mida-text="{{ clau }}">
+                {% for mida, nom in mides %}<button type="button" data-mida="{{ mida }}">{{ nom }}</button>{% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+            <div>
+              <span class="titol-camp" id="titol-codi">Codi</span>
+              <div class="segmentat" role="group" aria-labelledby="titol-mides-text titol-codi" id="mida-codi">
+                <button type="button" data-codi="normal">Normal</button>
+                <button type="button" data-codi="gran">Gran</button>
+                <button type="button" data-codi="molt-gran">Molt gran</button>
+              </div>
+            </div>
+          </div>
+          <p class="sec petit" style="margin:.5rem 0 0">Si un text no hi cap, es fa una mica més petit perquè no quedi tallat.</p>
 
           <h2>Què surt a l'etiqueta</h2>
           <div class="interruptors">
@@ -126,7 +139,7 @@
 <div class="full-impressio" id="full">
   {% for p in productes %}
   {% with pts=p.punts|punts %}
-  <article class="etiq-prod" data-id="{{ p.pk }}">
+  <article class="etiq-prod" data-id="{{ p.pk }}" style="border-top-color:{{ p.categoria.color }}">
     <div class="ep-info">
       <span class="ep-cat">{{ p.categoria.nom }}</span>
       <b class="ep-nom">{{ p.nom }}</b>
@@ -150,7 +163,10 @@
   "use strict";
   const CLAU = "rebost-etiquetes-opcions";
   const PER_DEFECTE = {cols: 3, files: 8, codi: "normal", copies: 1, inici: 1,
+                       midaCat: "normal", midaNom: "normal", midaUnitat: "normal",
                        cat: true, unitat: true, punts: true, franja: true, tall: true};
+  const ESCALES = {"petita": .8, "normal": 1, "gran": 1.25, "molt-gran": 1.5};
+  const TEXTOS = {midaCat: ".ep-cat", midaNom: ".ep-nom", midaUnitat: ".ep-unitat"};
   const PRESETS = {"2x4": "Molt gran", "2x6": "Gran", "3x8": "Normal", "4x10": "Petita"};
   const full = document.getElementById("full");
   const originals = [...full.children];
@@ -167,15 +183,34 @@
 
   function desa() { try { localStorage.setItem(CLAU, JSON.stringify(op)); } catch (e) { /* sense desar */ } }
 
-  // Ajusta el codi perquè hi càpiga sencer (els codis llargs es fan una mica més petits).
-  function ajustaCodis() {
-    full.querySelectorAll(".ep-codi").forEach(el => {
-      el.style.removeProperty("--ajust");
-      let ajust = 1;
-      while (el.scrollWidth > el.clientWidth + 1 && ajust > .4) {
-        ajust -= .05; el.style.setProperty("--ajust", ajust.toFixed(2));
-      }
+  // Encongeix a poc a poc, fins al mínim, els elements que no hi caben. Es miden tots junts a cada
+  // passada (i no un per un) perquè amb molts productes no s'hagi de recalcular la pàgina cada vegada.
+  function encongeix(elements, propietat, minim, noHiCap) {
+    let queden = [...elements];
+    queden.forEach(el => el.style.removeProperty(propietat));
+    queden = queden.filter(noHiCap);
+    for (let v = .95; queden.length && v > minim - .001; v -= .05) {
+      queden.forEach(el => el.style.setProperty(propietat, v.toFixed(2)));
+      queden = queden.filter(noHiCap);
+    }
+  }
+
+  function ajustaTextos() {
+    const massaAmple = el => el.scrollWidth > el.clientWidth + 1;
+    // El nom té dues línies com a molt; el marge evita comptar com a tercera la part de baix de les lletres
+    const massaLlarg = el => el.scrollHeight > el.clientHeight * 1.25;
+    // El codi és l'últim text: si passa del marge de baix, no hi cap tot
+    const massaAlt = el => el.lastElementChild.getBoundingClientRect().bottom >
+      el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom) + .5;
+    // Els codis llargs es fan una mica més petits perquè hi càpiguen sencers
+    encongeix(full.querySelectorAll(".ep-codi"), "--ajust", .4, massaAmple);
+    // Un text que quedaria tallat es redueix, com a molt fins a la mida petita
+    Object.entries(TEXTOS).forEach(([k, selector]) => {
+      encongeix(full.querySelectorAll(selector), "--ajust", ESCALES.petita / ESCALES[op[k]],
+                k === "midaNom" ? massaLlarg : massaAmple);
     });
+    // I si tot plegat és massa alt, es redueixen els tres textos per no trepitjar el codi
+    encongeix(full.querySelectorAll(".ep-info"), "--encaix", .5, massaAlt);
   }
 
   // La casella de cada categoria: marcada, desmarcada o a mitges segons els seus productes
@@ -194,6 +229,7 @@
     op.cols = enter(op.cols, 1, 5, 3); op.files = enter(op.files, 1, 14, 8);
     const perFull = op.cols * op.files;
     op.copies = enter(op.copies, 1, 50, 1); op.inici = enter(op.inici, 1, perFull, 1);
+    Object.keys(TEXTOS).forEach(k => { if (!Object.hasOwn(ESCALES, op[k])) op[k] = "normal"; });
 
     // Controls
     document.querySelectorAll("[data-opcio]").forEach(c => {
@@ -204,12 +240,17 @@
     document.querySelectorAll("#presets button").forEach(b =>
       b.setAttribute("aria-pressed", +b.dataset.cols === op.cols && +b.dataset.files === op.files));
     document.querySelectorAll("#mida-codi button").forEach(b => b.setAttribute("aria-pressed", b.dataset.codi === op.codi));
+    document.querySelectorAll("[data-mida-text] button").forEach(b =>
+      b.setAttribute("aria-pressed", b.dataset.mida === op[b.parentElement.dataset.midaText]));
     sincronitzaGrups();
 
     // Aparença
     full.style.setProperty("--cols", op.cols);
     full.style.setProperty("--files", op.files);
     full.dataset.codi = op.codi;
+    full.style.setProperty("--mida-cat", ESCALES[op.midaCat]);
+    full.style.setProperty("--mida-nom", ESCALES[op.midaNom]);
+    full.style.setProperty("--mida-unitat", ESCALES[op.midaUnitat]);
     ["cat", "unitat", "punts", "franja", "tall"].forEach(k => full.classList.toggle("sense-" + k, !op[k]));
 
     // Etiquetes: les triades, amb les còpies, després dels buits del principi
@@ -225,7 +266,7 @@
       for (let c = 0; c < op.copies; c++) { nous.push(c ? e.cloneNode(true) : e); n++; }
     });
     full.replaceChildren(...nous);
-    ajustaCodis();
+    ajustaTextos();
 
     // Resums
     const t = triats.size;
@@ -255,6 +296,9 @@
     op.cols = +b.dataset.cols; op.files = +b.dataset.files; aplica();
   }));
   document.querySelectorAll("#mida-codi button").forEach(b => b.addEventListener("click", () => { op.codi = b.dataset.codi; aplica(); }));
+  document.querySelectorAll("[data-mida-text] button").forEach(b => b.addEventListener("click", () => {
+    op[b.parentElement.dataset.midaText] = b.dataset.mida; aplica();
+  }));
   document.getElementById("restablir").addEventListener("click", () => { op = Object.assign({}, PER_DEFECTE); aplica(); });
 
   // Triar productes: un per un, per categoria sencera, o els que surten a la cerca

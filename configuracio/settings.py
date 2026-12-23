@@ -134,6 +134,9 @@ LOGOUT_REDIRECT_URL = "login"
 # Sessió llarga: les tauletes no han de tornar a entrar cada estona.
 SESSION_COOKIE_AGE = 60 * 60 * 12  # 12 hores
 
+# Formulari enviat des d'una pàgina oberta abans de l'última entrada: una explicació en lloc de l'error 403 de Django.
+CSRF_FAILURE_VIEW = "rebost.views.pagina_caducada"
+
 # Clau de xifratge de les dades de les famílies (vegeu rebost/xifratge.py).
 # Es crea sola la primera vegada. NO es copia amb les còpies de seguretat: guardeu-ne una còpia a part.
 FITXER_CLAU_XIFRATGE = Path(os.environ.get("REBOST_FITXER_CLAU", DADES_DIR / "clau_xifratge.key"))

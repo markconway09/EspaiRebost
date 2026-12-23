@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse, JsonResponse
+from django.middleware.csrf import REASON_NO_CSRF_COOKIE
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -120,6 +121,25 @@ def sense_permisos(request):
     if pantalla_inicial(request.user) is None:
         return redirect("inici")
     return render(request, "rebost/sense_permisos.html")
+
+
+def pagina_caducada(request, reason=""):
+    """Quan falla la verificació CSRF (CSRF_FAILURE_VIEW). Gairebé sempre és una pàgina oberta abans que algú
+    entrés en aquest navegador: cada entrada canvia el testimoni i els formularis d'abans ja no valen."""
+    if request.content_type == "application/json":  # la cistella (botiga.js) mostra aquest text
+        return JsonResponse({"ok": False, "error": "Aquesta pàgina ha caducat i no s'ha desat el canvi. "
+                                                   "Torneu-la a carregar."}, status=403)
+    usuari = request.user
+    # El formulari d'entrar enviat dues vegades (doble clic, o enrere i entrar): ja s'ha entrat amb el primer
+    if (usuari.is_authenticated and request.resolver_match.url_name in ("login", "primera_configuracio")
+            and request.POST.get("username", "").strip() == usuari.username):
+        return redirect("inici")
+    anterior = request.META.get("HTTP_REFERER", "")
+    if not url_has_allowed_host_and_scheme(anterior, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        anterior = reverse("inici")
+    return render(request, "rebost/pagina_caducada.html", {
+        "anterior": anterior, "sense_galetes": reason == REASON_NO_CSRF_COOKIE}, status=403)
 
 
 def _salutacio():
@@ -491,9 +511,17 @@ ETIQUETA_MOSTRAR = [
     ("cat", "Nom de la categoria"),
     ("unitat", "Mida o unitat"),
     ("punts", "Punts"),
-    ("franja", "Franja de color a dalt"),
+    ("franja", "Franja amb el color de la categoria"),
     ("tall", "Línies per retallar"),
 ]
+
+# Textos de l'etiqueta amb mida pròpia (el codi té el seu control a la plantilla)
+ETIQUETA_TEXTOS = [
+    ("midaCat", "Categoria"),
+    ("midaNom", "Nom del producte"),
+    ("midaUnitat", "Unitat"),
+]
+ETIQUETA_MIDES = [("petita", "Petita"), ("normal", "Normal"), ("gran", "Gran"), ("molt-gran", "Molt gran")]
 
 
 @cal_permis("rebost.imprimir_etiquetes")
@@ -506,7 +534,7 @@ def etiquetes_productes(request):
         qs = qs.filter(categoria__codi=cat)
     return render(request, "rebost/etiquetes_productes.html", {
         "productes": qs, "categories": Categoria.objects.all(), "cat": cat,
-        "mostrar": ETIQUETA_MOSTRAR,
+        "mostrar": ETIQUETA_MOSTRAR, "textos": ETIQUETA_TEXTOS, "mides": ETIQUETA_MIDES,
     })
 
 

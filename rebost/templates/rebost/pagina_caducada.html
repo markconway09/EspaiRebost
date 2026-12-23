@@ -1,0 +1,19 @@
+{% extends "rebost/base.html" %}
+{% block titol %}Pàgina caducada{% endblock %}
+{% block contingut %}
+<div class="caixa" style="max-width:620px;margin:2rem auto;text-align:center">
+  <h1>Aquesta pàgina ha caducat</h1>
+  <p><b>No s'ha desat res del que acabeu d'enviar.</b></p>
+  {% if sense_galetes %}
+  <p>El navegador no ha enviat les galetes del programa. Comproveu que no estiguin bloquejades i torneu-ho a provar.</p>
+  {% else %}
+  <p>La pàgina estava oberta des d'abans de l'última vegada que algú ha entrat al programa en aquest navegador,
+    potser en una altra pestanya.</p>
+  {% endif %}
+  {% if user.is_authenticated %}
+  <p>Ara hi ha oberta la sessió de <b>{{ user.get_full_name|default:user.username }}</b>. En un mateix navegador només
+    hi pot haver una persona a la vegada.</p>
+  {% endif %}
+  <p><a class="boto gran" href="{{ anterior }}">Tornar a obrir la pàgina</a></p>
+</div>
+{% endblock %}
